@@ -4,7 +4,7 @@ import pytest
 
 from src.workforce.contracts import PROTOCOL, Invalid
 from src.workforce.contracts.banks import EMPLOYERS, validate_bank_run
-from src.workforce.dashboard.analytics import weekly_report
+from src.workforce.dashboard.analytics import overview, weekly_report
 from src.workforce.dashboard.banks import analyze_banks
 
 
@@ -107,3 +107,23 @@ def test_weekly_cuts_include_banks_in_the_same_date_range():
     assert report["metrics"]["observed"] == 0
     assert report["banks"]["observed"] == 1
     assert report["banks"]["cuts"] == 1
+
+
+def test_overview_banks_follow_the_study_dates_and_ignore_platform_filters():
+    state = {
+        "runs": [],
+        "historical": [],
+        "reviews": [],
+        "bank_runs": [
+            bank_capture("2026-11-24", [requisition(identifier="baseline")]),
+            bank_capture("2026-11-25", [requisition(identifier="in-range")]),
+        ],
+    }
+    default = overview(state, as_of="2026-11-29")
+    assert default["bank_summary"]["from"] == PROTOCOL["window"]["start"]
+    assert default["bank_summary"]["observed"] == 1
+
+    filtered = overview(state, {"platform": "OCC", "from": "2026-11-26"}, "2026-11-29")
+    assert len(filtered["coverage"]) == 1
+    assert len(filtered["bank_summary"]["coverage"]) == len(EMPLOYERS)
+    assert filtered["bank_summary"]["observed"] == 0
