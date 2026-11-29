@@ -1,0 +1,109 @@
+from copy import deepcopy
+
+import pytest
+
+from src.workforce.contracts import PROTOCOL, Invalid
+from src.workforce.contracts.banks import EMPLOYERS, validate_bank_run
+from src.workforce.dashboard.analytics import weekly_report
+from src.workforce.dashboard.banks import analyze_banks
+
+
+def requisition(bank="banorte", identifier="ATS123", status="no_verificable", **extras):
+    return (
+        dict(
+            employer=bank,
+            requisition_id=identifier,
+            title="Ingeniero de Datos",
+            family="Ingeniería de Datos",
+            location="Ciudad de México",
+            seniority="No informado",
+            status=status,
+            evidence_type="actual",
+            url=EMPLOYERS[bank]["portal"],
+            evidence="Ficha observada.",
+            first_published=None,
+            application_deadline=None,
+        )
+        | extras
+    )
+
+
+def bank_capture(day, records, *, untouched=False):
+    return {
+        "run_id": f"bancos-{day}",
+        "date": day,
+        "observed_at": day + "T14:00:00Z",
+        "methodology_version": PROTOCOL["version"],
+        "records": records,
+        "coverage": [
+            {
+                "employer": employer,
+                "status": "pendiente" if untouched else "parcial",
+                "reason": "Consulta de fichas.",
+                "source_urls": [bank["portal"]],
+                "reported_count": None,
+            }
+            for employer, bank in EMPLOYERS.items()
+        ],
+    }
+
+
+def test_banks_deduplicate_ats_without_counting_historical_or_old_active_as_current():
+    first = bank_capture(
+        "2026-11-25",
+        [
+            requisition(
+                status="activa", status_evidence="Postulación disponible verificada."
+            ),
+            requisition(
+                "bbva", evidence_type="retrospectiva", application_deadline="2026-10-24"
+            ),
+        ],
+    )
+    later = bank_capture("2026-11-26", [requisition(identifier="ats123")])
+    state = {"bank_runs": [validate_bank_run(run) for run in (first, later)]}
+    before = analyze_banks(state, end="2026-11-25", employer="banorte")
+    assert before["coverage"][0]["verified_open"] == 1
+    output = analyze_banks(state, end="2026-11-26")
+    assert output["observed"] == 2  # Same ID across two employers is distinct.
+    assert output["retrospective"] == 1
+    assert all(row["first_seen"] == "2026-11-25" for row in output["rows"])
+    assert all(item["verified_open"] is None for item in output["coverage"])
+
+
+def test_banks_validate_sources_duplicate_ids_and_retrospective_status():
+    run = bank_capture("2026-11-25", [requisition()])
+    duplicate = deepcopy(run)
+    duplicate["records"].append(requisition(identifier="ats123"))
+    with pytest.raises(Invalid, match="ID ATS repetido"):
+        validate_bank_run(duplicate)
+    run["records"][0]["url"] = "https://example.org/not-an-official-ats"
+    with pytest.raises(Invalid, match="ficha bancaria debe ser oficial"):
+        validate_bank_run(run)
+    history = bank_capture(
+        "2026-11-25",
+        [
+            requisition(
+                status="activa",
+                evidence_type="retrospectiva",
+                status_evidence="Archivada.",
+            )
+        ],
+    )
+    with pytest.raises(Invalid, match="comprobación directa"):
+        validate_bank_run(history)
+
+
+def test_weekly_cuts_include_banks_in_the_same_date_range():
+    state = {
+        "runs": [],
+        "historical": [],
+        "bank_runs": [
+            bank_capture("2026-11-24", [requisition(identifier="before")]),
+            bank_capture("2026-11-25", [requisition(identifier="within")]),
+        ],
+    }
+    report = weekly_report(state, "2026-11-25", "2026-12-01")
+    assert report["metrics"]["observed"] == 0
+    assert report["banks"]["observed"] == 1
+    assert report["banks"]["cuts"] == 1

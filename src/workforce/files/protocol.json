@@ -12,6 +12,19 @@
     "Wellfound",
     "LinkedIn"
   ],
+  "bank_panel": {
+    "start": "2026-11-20",
+    "employers": {
+      "banorte": {"name": "Banorte", "portal": "https://empleos.banorte.com/"},
+      "bbva": {"name": "BBVA México", "portal": "https://bbva.wd3.myworkdayjobs.com/BBVA"},
+      "santander": {"name": "Santander / Openbank", "portal": "https://santander.wd3.myworkdayjobs.com/SantanderCareers"}
+    },
+    "extra_families": ["Software y QA", "Infraestructura y nube", "Ciberseguridad", "Redes y telecomunicaciones", "Soporte y sistemas", "TI sin clasificar"],
+    "capture_fields": ["run_id", "date", "observed_at", "methodology_version", "coverage", "records"],
+    "coverage_fields": ["employer", "status", "reason", "source_urls", "reported_count"],
+    "record_fields": ["employer", "requisition_id", "title", "family", "location", "seniority", "status", "evidence_type", "url", "evidence", "first_published", "application_deadline"],
+    "evidence_types": ["actual", "retrospectiva"]
+  },
   "families": {
     "Ingeniería de Datos": [
       "Data Engineer",
@@ -60,6 +73,7 @@
     "Nueva observación no equivale a nueva apertura. Republicación no equivale a demanda adicional. Conservar historial inmutable, consultas, evidencia y conteos reportados frente a extraídos.",
     "Captura completa requiere ejecutar todos los términos y revisar toda paginación accesible; documentar páginas, filtros y barreras. Captura parcial o bloqueada nunca se rellena con cero.",
     "OCC: además de las búsquedas temáticas, registrar la categoría completa Tecnologías de la Información - Sistemas sin palabra clave en una captura de inventario separada. Conciliar el total visible, los IDs y la paginación, y documentar las tarjetas recomendadas ajenas al corte. Conservar los rótulos de fecha sin asignar fecha de primera publicación.",
+    "Indeed: usar la búsqueda pública con el sueldo sin filtrar como base. Aplicar la misma fecha y ubicación al comparar un umbral salarial, guardar el conjunto de IDs de cada consulta y medir su intersección. Las recomendaciones de un perfil son evidencia auxiliar. Si Indeed exige iniciar sesión para seguir paginando, documentar el límite y conservar cobertura parcial.",
     "Cortes: 25 nov–1 dic, 2–8 dic, 9–15 dic y 16–20 dic. El último corte tiene cinco días. Promedio observado = nuevas publicaciones únicas documentadas / días con cobertura válida, mostrando denominador; sin cobertura equivalente no reportar promedio comparable.",
     "Histórico 2025 solo fuente pública primaria, reporte de plataforma o registro propio verificable. Guardar periodo, país, familia, definición, unidad, fuente, fecha de recuperación y cobertura. Un agregado semestral no es una serie diaria ni una base comparable por especialidad.",
     "No calcular p-valores, intervalos, IDLT ni causalidad sin observaciones y supuestos suficientes. Simulación aritmética separada del registro observado. No reconstruir datos faltantes."

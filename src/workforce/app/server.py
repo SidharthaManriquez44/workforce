@@ -12,12 +12,15 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from ..contracts import PROTOCOL, Conflict, Invalid, day
+from ..contracts.banks import BANK_PANEL, EMPLOYERS
 from ..dashboard.analytics import FILTERS, analyze, comparisons
+from ..dashboard.banks import analyze_banks
 from ..storage.inbox import sync
 from ..storage.storage import (
     ROOT,
     init_db,
     read_state,
+    save_bank_run,
     save_historical,
     save_run,
 )
@@ -96,12 +99,16 @@ def dashboard(request: Request):
     if filters["platform"] and filters["platform"] not in PROTOCOL["platforms"]:
         raise Invalid("Plataforma inválida.")
     data = read_state()
+    banks = analyze_banks(data, filters["from"], filters["to"])
     return JSONResponse(
         {
             **analyze(data, filters),
             "comparisons": comparisons(data),
             "historical": data["historical"],
             "reviews": data["reviews"],
+            "bank_summary": {
+                key: value for key, value in banks.items() if key != "rows"
+            },
             "run_count": len(data["runs"]),
             "latest_date": max(
                 (run["date"] for run in data["runs"]),
@@ -117,6 +124,29 @@ def add_run(document: dict):
     return save_run(document)
 
 
+@app.get("/api/banks")
+def bank_panel(request: Request):
+    start = request.query_params.get("from") or BANK_PANEL["start"]
+    end = request.query_params.get("to") or None
+    employer = request.query_params.get("employer") or None
+    day(start)
+    if end:
+        day(end)
+    if start < BANK_PANEL["start"] or (end and end < start):
+        raise Invalid("Seleccione un rango válido para el panel bancario.")
+    if employer and employer not in EMPLOYERS:
+        raise Invalid("Empleador bancario inválido.")
+    return JSONResponse(
+        analyze_banks(read_state(), start, end, employer),
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.post("/api/banks")
+def add_bank_run(document: dict):
+    return save_bank_run({**document, "kind": "bank"})
+
+
 @app.post("/api/historical")
 def add_historical(document: dict):
     return save_historical(document)
@@ -125,4 +155,9 @@ def add_historical(document: dict):
 @app.get("/api/health")
 def health():
     data = read_state()
-    return {"postgres": "ok", "dashboard": "ok", "runs": len(data["runs"])}
+    return {
+        "postgres": "ok",
+        "dashboard": "ok",
+        "runs": len(data["runs"]),
+        "bank_runs": len(data["bank_runs"]),
+    }

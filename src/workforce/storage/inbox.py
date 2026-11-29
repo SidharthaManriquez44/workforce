@@ -10,7 +10,7 @@ from pathlib import Path
 from ..contracts import PROTOCOL, TZ, Invalid, day, require
 from ..dashboard.analytics import analyze
 from .files import write_json
-from .storage import read_state, save_historical, save_run, save_weekly
+from .storage import read_state, save_bank_run, save_historical, save_run, save_weekly
 
 
 def data_dir():
@@ -22,6 +22,8 @@ def process(document):
     kind = document.get("kind", "run")
     if kind == "run":
         return save_run(document)
+    if kind == "bank":
+        return save_bank_run(document)
     if kind == "historical":
         return save_historical(document.get("source"))
     if kind == "weekly":
@@ -40,7 +42,9 @@ def process(document):
 def sync():
     root = data_dir()
     received = []
-    candidates = sorted((root / "inbox").glob("*.json"))
+    candidates = sorted(
+        [*(root / "inbox").glob("*.json"), *(root / "bank_inbox").glob("*.json")]
+    )
     # Capture and historical documents precede weekly consolidation.
     for path in sorted(candidates, key=lambda item: item.name.startswith("weekly-")):
         receipt = root / "receipts" / path.name
