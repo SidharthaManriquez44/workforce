@@ -5,15 +5,16 @@ Local web entry point for the workforce dashboard.
 import asyncio
 import logging
 from contextlib import asynccontextmanager, suppress
+from hashlib import sha256
 
 import psycopg
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from ..contracts import PROTOCOL, Conflict, Invalid, day
 from ..contracts.banks import BANK_PANEL, EMPLOYERS
-from ..dashboard.analytics import FILTERS, analyze, comparisons
+from ..dashboard.analytics import FILTERS, comparisons, overview
 from ..dashboard.banks import analyze_banks
 from ..storage.inbox import sync
 from ..storage.storage import (
@@ -67,7 +68,11 @@ async def database_error(_request, error):
 
 @app.get("/")
 def index():
-    return FileResponse(ROOT / "index.html")
+    page = (ROOT / "index.html").read_text(encoding="utf-8")
+    for asset in ("assets/css/styles.css", "assets/js/script.js"):
+        version = sha256((ROOT / asset).read_bytes()).hexdigest()[:16]
+        page = page.replace(f'"{asset}"', f'"{asset}?v={version}"')
+    return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/api/protocol")
@@ -99,16 +104,12 @@ def dashboard(request: Request):
     if filters["platform"] and filters["platform"] not in PROTOCOL["platforms"]:
         raise Invalid("Plataforma inválida.")
     data = read_state()
-    banks = analyze_banks(data, filters["from"], filters["to"])
     return JSONResponse(
         {
-            **analyze(data, filters),
+            **overview(data, filters),
             "comparisons": comparisons(data),
             "historical": data["historical"],
             "reviews": data["reviews"],
-            "bank_summary": {
-                key: value for key, value in banks.items() if key != "rows"
-            },
             "run_count": len(data["runs"]),
             "latest_date": max(
                 (run["date"] for run in data["runs"]),

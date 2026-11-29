@@ -340,6 +340,90 @@
         margin-top: 21px
     }
 
+    .source-charts > .card {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .source-chart {
+        flex: 1;
+        max-height: 16.5rem;
+        margin-top: 16px;
+        overflow-y: auto;
+        scrollbar-gutter: stable;
+    }
+
+    .source-chart ul {
+        display: grid;
+        gap: 10px;
+        list-style: none;
+        margin: 0;
+        padding: 4px 8px 4px 0;
+    }
+
+    .source-chart li {
+        display: grid;
+        grid-template-columns: minmax(6.5rem, 32%) minmax(0, 1fr) 3.7rem;
+        gap: 12px;
+        align-items: center;
+        color: #53635f;
+        font-size: 13px;
+        min-height: 26px;
+        overflow-wrap: anywhere;
+    }
+
+    .source-chart strong {
+        color: #173d36;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .source-track {
+        display: flex;
+        height: 19px;
+        border-radius: 4px;
+        overflow: hidden;
+        background: #eaf0ef;
+    }
+
+    .source-fill {
+        background: var(--teal);
+    }
+
+    .bank-chart-card {
+        --bank-observed: #225b9f;
+        --bank-retro: #8cb1d8;
+    }
+
+    .bank-chart-card .source-fill, .chart-legend span::before {
+        background: var(--bank-observed);
+    }
+
+    .bank-chart-card .source-fill.retrospective, .chart-legend span + span::before {
+        background: var(--bank-retro);
+    }
+
+    .chart-legend:not([hidden]) {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+    }
+
+    .chart-legend span::before {
+        content: '';
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        border-radius: 2px;
+        margin-right: 5px;
+    }
+
+    .overview-detail > summary {
+        cursor: pointer;
+        font: 700 13px Manrope, sans-serif;
+    }
+
     .sectionhead {
         display: flex;
         align-items: center;
@@ -703,6 +787,14 @@
 
         .grid2 {
             grid-template-columns:1fr
+        }
+
+        .overview-detail .covrow {
+            grid-template-columns: minmax(0, 1fr) auto;
+        }
+
+        .overview-detail .covrow .reason {
+            grid-column: 1 / -1;
         }
 
         .period {

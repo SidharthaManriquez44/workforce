@@ -96,7 +96,9 @@ def validate_bank_run(run):
                 "La cobertura completa requiere total, páginas y alcance auditado.",
             )
         coverage[employer] = status
-    require(set(coverage) == set(EMPLOYERS), "Registre cobertura para los tres bancos.")
+    require(
+        set(coverage) == set(EMPLOYERS), "Registre cobertura para cada banco del panel."
+    )
 
     seen = set()
     for record in run["records"]:

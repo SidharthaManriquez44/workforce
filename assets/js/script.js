@@ -23,7 +23,7 @@ const labels = {
     pendiente: 'Pendiente'
 };
 const titles = {
-    overview: 'Mercado laboral de Datos y Analítica',
+    overview: 'Mercado laboral tecnológico',
     records: 'Registro y evidencia de vacantes',
     banks: 'Vacantes tecnológicas en bancos de México',
     weekly: 'Cortes semanales de seguimiento',
@@ -37,7 +37,8 @@ function navigate(view) {
     document.querySelectorAll('.view').forEach(x => x.classList.toggle('active', x.id === view));
     document.querySelectorAll('.nav').forEach(x => x.classList.toggle('active', x.dataset.view === view));
     $('pagetitle').textContent = titles[view];
-    $('filters').style.display = ['overview', 'records', 'weekly', 'history', 'simulator'].includes(view) ? 'flex' : 'none';
+    $('filters').hidden = !['overview', 'records', 'weekly', 'history', 'simulator'].includes(view);
+    $('export').textContent = view === 'banks' ? '↓ Exportar requisiciones' : '↓ Exportar anuncios';
     if (view === 'banks' && !staticPreview) refreshBanks();
 }
 
@@ -119,6 +120,9 @@ const fmt = (value, digits = 0) => value == null ? 'N/D' : value.toLocaleString(
     maximumFractionDigits: digits, minimumFractionDigits: digits
 });
 const shortDay = value => value.slice(8) + '/' + value.slice(5, 7);
+const cutDate = new Intl.DateTimeFormat('es-MX', {dateStyle: 'medium', timeZone: 'UTC'});
+const dateText = value => cutDate.format(new Date(value + 'T00:00:00Z'));
+const observedWithCoverage = (count, complete) => count || (complete ? 0 : null);
 
 function chart(id, items, title, digits = 0, maximum = null) {
     const top = maximum ?? Math.max(1, ...items.map(item => item[1] ?? 0));
@@ -153,7 +157,7 @@ function searchReconciliation(coverage) {
 function renderCategoryInventories(inventories) {
     const container = $('categoryInventories');
     container.hidden = !inventories.length;
-    container.innerHTML = inventories.map(c => {
+    $('inventoryDetails').innerHTML = inventories.map(c => {
         const inventory = c.category_inventory;
         const results = inventory.results;
         return `<div class="sectionhead"><div><h2>Inventario general de TI · ${esc(c.platform)}</h2>
@@ -168,34 +172,64 @@ function renderCategoryInventories(inventories) {
     }).join('');
 }
 
+function sourceChart(id, rows) {
+    const maximum = Math.max(1, ...rows.map(row => row.count ?? 0));
+    $(id).innerHTML = rows.length ? `<ul>${rows.map(({name, count, retrospective = 0}) => {
+        const observed = ((count ?? 0) - retrospective) / maximum * 100;
+        const archive = retrospective / maximum * 100;
+        const title = retrospective ? ` · ${fmt(retrospective)} con evidencia retrospectiva` : '';
+        return `<li title="${esc(name)} · ${fmt(count)}${title}">
+            <span>${esc(name)}</span><span class="source-track" aria-hidden="true">
+                <span class="source-fill" style="width:${observed}%"></span>
+                <span class="source-fill retrospective" style="width:${archive}%"></span>
+            </span><strong>${fmt(count)}</strong></li>`;
+    }).join('')}</ul>` : '<div class="empty">Sin fuentes para el periodo.</div>';
+}
+
+function auditRow(source, name, detail) {
+    const tag = source.status === 'completa' ? '' : source.status === 'pendiente' ? 'gray' : 'amber';
+    return `<div class="covrow"><b>${esc(name)}</b><span class="tag ${tag}">${esc(labels[source.status])}</span>
+        <div class="reason">${esc(source.reason)}<br>${source.date ? dateText(source.date) : 'Sin captura'}${detail}</div></div>`;
+}
+
+function renderSourceCharts(data) {
+    const banks = data.bank_summary;
+    const bankSources = banks?.coverage ?? [];
+    sourceChart('platformchart', data.coverage.map(c => ({
+        name: c.platform,
+        count: observedWithCoverage(data.distribution.platform[c.platform], c.status === 'completa')
+    })));
+    sourceChart('bankchart', bankSources.map(c => ({
+        name: c.name,
+        count: observedWithCoverage(c.observed, c.status === 'completa'),
+        retrospective: c.retrospective
+    })));
+    $('bankLegend').hidden = !banks?.observed;
+    $('bankChartNote').textContent = banks?.latest_date
+        ? `${fmt(banks.observed)} requisiciones registradas · último corte ${dateText(banks.latest_date)}`
+        : 'Sin cortes bancarios en el periodo.';
+    $('coverage').innerHTML = data.coverage.map(c => auditRow(c, c.platform, searchReconciliation(c))).join('');
+    $('bankOverviewCoverage').innerHTML = bankSources.map(c => auditRow(c, c.name,
+        `<br>Activas verificadas en el corte · ${fmt(c.verified_open)}<br>${bankLink(c.source_urls[0], 'Consultar fuente oficial')}`
+    )).join('') || '<p class="caption">Sin información de portales bancarios.</p>';
+}
+
 function render(data) {
     const m = data.metrics;
-    $('mobserved').textContent = m.observed;
+    $('mobserved').textContent = fmt(observedWithCoverage(m.observed, m.coverage_complete === m.coverage_total));
     $('mactive').textContent = fmt(m.active);
     $('mnew').textContent = fmt(m.new);
     $('mcoverage').textContent = m.coverage_complete + ' / ' + m.coverage_total;
+    renderSourceCharts(data);
     $('dedupnote').textContent = m.dedup_pending + ' anuncios sin vínculo entre plataformas · '
         + m.reposts + ' republicaciones confirmadas · ' + m.pending_market + ' de elegibilidad pendiente.';
-    $('coverage').innerHTML = data.coverage.map(c => '<div class="covrow"><b>' + esc(c.platform)
-        + '</b><span class="tag ' + (c.status === 'completa' ? '' : 'amber') + '">'
-        + esc(labels[c.status]) + '</span><div class="reason">' + esc(c.reason)
-        + '<br>' + esc(c.date || 'Sin captura') + searchReconciliation(c) + '</div></div>').join('');
     renderCategoryInventories(data.category_inventories ?? []);
-    const banks = data.bank_summary;
-    $('bankOverview').hidden = !banks;
-    if (banks) $('bankOverviewText').textContent = banks.cuts
-        ? `${fmt(banks.observed)} IDs ATS observados · ${fmt(banks.retrospective)} con evidencia retrospectiva · corte ${banks.latest_date}`
-        : 'No hay cortes bancarios en el rango seleccionado.';
     $('weeklyrows').innerHTML = data.weekly.map(w => `<tr>
         <td>${esc(w.start)} — ${esc(w.end)}</td><td>${fmt(w.captures)}</td>
         <td>${w.valid_days} / ${w.elapsed_days}</td><td>${fmt(w.new)}</td>
         <td>${fmt(w.daily_mean, 2)}</td><td>${w.coverage_pct == null ? 'N/D' : fmt(w.coverage_pct, 1) + ' %'}</td>
         <td><span class="tag ${w.daily_mean === null ? 'amber' : ''}">${w.elapsed_days === 0
             ? 'Pendiente' : w.daily_mean === null ? 'Cobertura o fechas insuficientes' : 'Periodo observado'}</span></td></tr>`).join('');
-    chart('platformchart', data.coverage.map(c => [
-        c.platform, data.distribution.platform[c.platform] ?? (c.status === 'completa' ? 0 : null),
-        c.status === 'pendiente' ? 'Sin captura' : 'Sin fichas'
-    ]), 'Anuncios por plataforma');
     chart('familychart', Object.entries(data.distribution.family), 'Anuncios por especialidad');
     chart('serieschart', data.series.map(d => [shortDay(d.date), d.observed]), 'Observaciones diarias');
     chart('weeklycoverage', data.weekly.map(w => [periodLabel(w), w.coverage_pct]), 'Cobertura semanal (%)', 1, 100);
@@ -312,9 +346,10 @@ async function refresh() {
         render(data);
         renderHistory(data);
         if (currentView === 'banks') await refreshBanks();
-        $('lastupdate').textContent = data.latest_date
-            ? 'Última captura: ' + data.latest_date + ' · ' + data.run_count + ' capturas guardadas'
-            : 'Sin capturas guardadas';
+        const latest = [data.metrics.last_day, data.bank_summary?.latest_date].filter(Boolean).sort().pop();
+        $('lastupdate').textContent = latest
+            ? 'Última captura del periodo · ' + dateText(latest)
+            : 'Sin capturas en el periodo';
         $('loading').textContent = 'Consultado a las ' + new Date().toLocaleTimeString('es-MX', {
             timeZone: 'America/Mexico_City'
         }) + ' · Ciudad de México';
@@ -378,7 +413,14 @@ async function upload(input, endpoint, status) {
 
 $('importRun').onclick = () => upload('runfile', '/api/runs', 'importstatus');
 $('importBank').onclick = () => upload('bankFile', '/api/banks', 'bankImportStatus');
-$('openBankPanel').onclick = () => navigate('banks');
+$('openBankPanel').onclick = () => {
+    $('bankFrom').value = $('from').value;
+    $('bankTo').value = $('to').value;
+    $('bankEmployer').value = '';
+    $('bankSearch').value = '';
+    navigate('banks');
+    $('pagetitle').focus();
+};
 ['bankEmployer', 'bankFrom', 'bankTo'].forEach(id => $(id).onchange = () => {
     if (!staticPreview) refreshBanks();
 });
@@ -429,6 +471,10 @@ $('useMean').onclick = () => {
 async function loadProtocol() {
     try {
         const protocol = await get('/api/protocol');
+        $('platform').append(...protocol.platforms.map(name => new Option(name, name)));
+        $('bankEmployer').append(...Object.entries(protocol.bank_panel?.employers ?? {}).map(
+            ([id, bank]) => new Option(bank.name, id)
+        ));
         $('queries').innerHTML = Object.entries(protocol.families).map(([k, v]) =>
             '<p><b>' + esc(k) + ':</b> ' + v.map(esc).join(' · ') + '</p>').join('');
         $('rules').innerHTML = protocol.rules.map(r => '<li>' + esc(r) + '</li>').join('');

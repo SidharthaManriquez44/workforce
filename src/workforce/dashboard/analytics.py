@@ -230,6 +230,8 @@ def analyze(state, filters=None, as_of=None):
         start <= published <= end for published in publications.values()
     )
     return {
+        "from": start,
+        "to": end,
         "rows": rows,
         "coverage": coverage,
         "category_inventories": list(category_inventories.values()),
@@ -266,6 +268,13 @@ def analyze(state, filters=None, as_of=None):
             "dedup_pending": sum(not r["canonical_id"] for r in eligible),
         },
     }
+
+
+def overview(state, filters=None, as_of=None):
+    platforms = analyze(state, filters, as_of)
+    banks = analyze_banks(state, platforms["from"], platforms["to"])
+    del banks["rows"]
+    return {**platforms, "bank_summary": banks}
 
 
 def comparisons(state):

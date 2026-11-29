@@ -38,11 +38,11 @@
     <div class="body">
         <div class="eyebrow">PANEL DE SEGUIMIENTO · 2026</div>
         <div class="heading">
-            <div><h1 id="pagetitle">Mercado laboral de Datos y Analítica</h1>
-                <p class="subtitle">Observaciones de portales de empleo y portales corporativos de bancos en México.</p></div>
+            <div><h1 id="pagetitle" tabindex="-1">Mercado laboral tecnológico</h1>
+                <p class="subtitle">Seguimiento de bolsas de trabajo y portales de contratación bancaria en México.</p></div>
             <div class="actions">
                 <button class="btn" id="refresh">↻ Actualizar</button>
-                <button class="btn primary" id="export">↓ Exportar datos</button>
+                <button class="btn primary" id="export">↓ Exportar anuncios</button>
             </div>
         </div>
         <div class="period">
@@ -52,11 +52,6 @@
         </div>
         <div class="filters" id="filters"><label>Plataforma<select id="platform">
             <option value="">Todas las plataformas</option>
-            <option>Indeed</option>
-            <option>OCC</option>
-            <option>Get on Board</option>
-            <option>Wellfound</option>
-            <option>LinkedIn</option>
         </select></label><label>Especialidad<select id="family">
             <option value="">Todas las especialidades</option>
             <option>Ingeniería de Datos</option>
@@ -109,51 +104,58 @@
                     <div class="caption">Plataformas en su última captura</div>
                 </article>
             </div>
-            <div class="notice"><span>ⓘ</span>
-                <div><strong>La calidad del dato también es un resultado.</strong> Una consulta bloqueada o parcial no
-                    equivale a cero vacantes. Las fichas indexadas o almacenadas requieren revalidación para confirmar
-                    que siguen abiertas.
-                </div>
-            </div>
-            <article class="card history-summary" id="categoryInventories" hidden></article>
-            <article class="card history-summary" id="bankOverview" hidden>
-                <div class="sectionhead"><div><h2>Portales de los bancos</h2>
-                    <p id="bankOverviewText"></p></div>
-                    <button class="btn" id="openBankPanel">Ver vacantes bancarias</button></div>
-            </article>
-            <div class="grid2">
+            <div class="grid2 source-charts">
                 <article class="card">
                     <div class="sectionhead">
-                        <div><h2>Anuncios por plataforma</h2>
-                            <p>Fichas registradas en el rango. La cobertura se muestra por separado.</p></div>
-                        </div>
-                    <div id="platformchart" class="chart"></div>
+                        <div><h2 id="platformTitle">Anuncios por plataforma</h2>
+                            <p>Datos y Analítica · anuncios por bolsa de trabajo</p></div>
+                    </div>
+                    <div id="platformchart" class="source-chart" role="region" aria-labelledby="platformTitle" tabindex="0"></div>
                     <div class="caption" id="dedupnote"></div>
                 </article>
-                <article class="card">
+                <article class="card bank-chart-card">
                     <div class="sectionhead">
-                        <div><h2>Estado de la captura</h2>
-                            <p>Cobertura, incluso sin registros recuperados</p></div>
-                        <span class="tag amber">Auditoría</span></div>
-                    <div id="coverage" class="coverage"></div>
+                        <div><h2 id="bankTitle">Requisiciones por banco</h2>
+                            <p>Tecnologías de la información · IDs únicos por banco</p></div>
+                        <button class="btn" id="openBankPanel">Ver detalle</button>
+                    </div>
+                    <div id="bankchart" class="source-chart" role="region" aria-labelledby="bankTitle" tabindex="0"></div>
+                    <div class="bank-chart-footer">
+                        <p class="caption chart-legend" id="bankLegend" hidden>
+                            <span>Evidencia del corte</span><span>Evidencia retrospectiva</span>
+                        </p>
+                        <p class="caption" id="bankChartNote"></p>
+                    </div>
                 </article>
             </div>
             <div class="grid2">
                 <article class="card">
                     <div class="sectionhead">
                         <div><h2>Composición por especialidad</h2>
-                            <p>Categoría principal de cada anuncio</p></div>
+                            <p>Categoría principal de cada anuncio de bolsas de trabajo</p></div>
                         </div>
                     <div id="familychart" class="chart"></div>
                 </article>
                 <article class="card">
                     <div class="sectionhead">
                         <div><h2>Historial diario de observaciones</h2>
-                            <p>Anuncios observados por fecha de captura, con sus revalidaciones</p></div>
+                            <p>Anuncios de bolsas de trabajo por fecha de captura, con sus revalidaciones</p></div>
                         </div>
                     <div id="serieschart" class="chart"></div>
                 </article>
             </div>
+            <details class="card history-summary overview-detail">
+                <summary>Auditoría de captura</summary>
+                <p class="caption">N/D indica evidencia insuficiente para reportar un conteo. Las requisiciones retrospectivas requieren verificación para confirmar su vigencia.</p>
+                <div class="grid2">
+                    <div><h3 class="smalltitle">Bolsas de trabajo</h3><div id="coverage"></div></div>
+                    <div><h3 class="smalltitle">Portales bancarios</h3><div id="bankOverviewCoverage"></div></div>
+                </div>
+            </details>
+            <details class="card history-summary overview-detail" id="categoryInventories" hidden>
+                <summary>Inventarios de categorías de TI</summary>
+                <div id="inventoryDetails"></div>
+            </details>
             <div id="previewtable"></div>
         </section>
         <section class="view" id="records">
@@ -184,9 +186,6 @@
             <div class="filters">
                 <label>Empleador<select id="bankEmployer">
                     <option value="">Todos los bancos</option>
-                    <option value="banorte">Banorte</option>
-                    <option value="bbva">BBVA México</option>
-                    <option value="santander">Santander / Openbank</option>
                 </select></label>
                 <label>Desde<input type="date" id="bankFrom" value="2026-11-20" min="2026-11-20"></label>
                 <label>Hasta<input type="date" id="bankTo" min="2026-11-20"></label>
