@@ -18,6 +18,7 @@
     <nav aria-label="Navegación">
         <button class="nav active" data-view="overview"><span>▦</span>Vista general</button>
         <button class="nav" data-view="records"><span>▤</span>Registro de vacantes</button>
+        <button class="nav" data-view="banks"><span>▥</span>Vacantes bancarias</button>
         <button class="nav" data-view="weekly"><span>▥</span>Cortes semanales</button>
         <button class="nav" data-view="history"><span>↔</span>Comparativa histórica</button>
         <button class="nav" data-view="simulator"><span>◷</span>Simulador</button>
@@ -38,7 +39,7 @@
         <div class="eyebrow">PANEL DE SEGUIMIENTO · 2026</div>
         <div class="heading">
             <div><h1 id="pagetitle">Mercado laboral de Datos y Analítica</h1>
-                <p class="subtitle">Observaciones diarias y cortes semanales para Indeed, OCC, Get on Board, Wellfound y LinkedIn.</p></div>
+                <p class="subtitle">Observaciones de portales de empleo y portales corporativos de bancos en México.</p></div>
             <div class="actions">
                 <button class="btn" id="refresh">↻ Actualizar</button>
                 <button class="btn primary" id="export">↓ Exportar datos</button>
@@ -115,6 +116,11 @@
                 </div>
             </div>
             <article class="card history-summary" id="categoryInventories" hidden></article>
+            <article class="card history-summary" id="bankOverview" hidden>
+                <div class="sectionhead"><div><h2>Portales de los bancos</h2>
+                    <p id="bankOverviewText"></p></div>
+                    <button class="btn" id="openBankPanel">Ver vacantes bancarias</button></div>
+            </article>
             <div class="grid2">
                 <article class="card">
                     <div class="sectionhead">
@@ -173,6 +179,42 @@
                     <div id="importstatus" role="status"></div>
                 </div>
             </div>
+        </section>
+        <section class="view" id="banks">
+            <div class="filters">
+                <label>Empleador<select id="bankEmployer">
+                    <option value="">Todos los bancos</option>
+                    <option value="banorte">Banorte</option>
+                    <option value="bbva">BBVA México</option>
+                    <option value="santander">Santander / Openbank</option>
+                </select></label>
+                <label>Desde<input type="date" id="bankFrom" value="2026-11-20" min="2026-11-20"></label>
+                <label>Hasta<input type="date" id="bankTo" min="2026-11-20"></label>
+                <label>Buscar por puesto o ID ATS<input type="search" id="bankSearch"></label>
+            </div>
+            <p class="caption" id="bankStatus" role="status"></p>
+            <article class="card tablecard">
+                <div class="tablehead"><h2 class="smalltitle">Cobertura del último corte por empleador</h2></div>
+                <div class="tablewrap"><table><thead><tr>
+                    <th>Empleador</th><th>Fecha del corte</th><th>Cobertura y evidencia</th>
+                    <th>IDs observados en el rango</th><th>Activas verificadas en el corte</th>
+                </tr></thead><tbody id="bankCoverage"></tbody></table></div>
+            </article>
+            <article class="card tablecard history-summary">
+                <div class="tablehead"><h2 class="smalltitle">Requisiciones de TI</h2>
+                    <p class="caption">Una fila por empleador e ID ATS. La fecha de observación y el cierre de postulación son campos distintos.</p></div>
+                <div class="tablewrap"><table><thead><tr>
+                    <th>Empleador / puesto</th><th>ID ATS</th><th>Especialidad / ubicación</th>
+                    <th>Fechas</th><th>Estado y evidencia</th>
+                </tr></thead><tbody id="bankRows"></tbody></table></div>
+            </article>
+            <article class="card upload">
+                <h2 class="smalltitle">Importar corte bancario</h2>
+                <p class="caption">Use el JSON de la tarea bancaria.</p>
+                <input type="file" id="bankFile" accept=".json,application/json">
+                <button class="btn" id="importBank">Validar y guardar corte</button>
+                <div id="bankImportStatus" role="status"></div>
+            </article>
         </section>
         <section class="view" id="weekly">
             <article class="card"><h2 class="smalltitle">Cuatro cortes, con denominadores visibles</h2>

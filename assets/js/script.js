@@ -1,4 +1,5 @@
 let analysis = null, requestId = 0;
+let bankAnalysis = null, bankRequestId = 0, currentView = 'overview';
 const page = window.location;
 const staticPreview = page.protocol === 'file:' || (
     ['localhost', '127.0.0.1', '[::1]'].includes(page.hostname)
@@ -24,6 +25,7 @@ const labels = {
 const titles = {
     overview: 'Mercado laboral de Datos y Analítica',
     records: 'Registro y evidencia de vacantes',
+    banks: 'Vacantes tecnológicas en bancos de México',
     weekly: 'Cortes semanales de seguimiento',
     history: 'Comparativa histórica · 2025 / 2026',
     simulator: 'Simulador de publicaciones',
@@ -31,10 +33,12 @@ const titles = {
 };
 
 function navigate(view) {
+    currentView = view;
     document.querySelectorAll('.view').forEach(x => x.classList.toggle('active', x.id === view));
     document.querySelectorAll('.nav').forEach(x => x.classList.toggle('active', x.dataset.view === view));
     $('pagetitle').textContent = titles[view];
     $('filters').style.display = ['overview', 'records', 'weekly', 'history', 'simulator'].includes(view) ? 'flex' : 'none';
+    if (view === 'banks' && !staticPreview) refreshBanks();
 }
 
 document.querySelectorAll('.nav').forEach(b => b.onclick = () => navigate(b.dataset.view));
@@ -177,6 +181,11 @@ function render(data) {
         + esc(labels[c.status]) + '</span><div class="reason">' + esc(c.reason)
         + '<br>' + esc(c.date || 'Sin captura') + searchReconciliation(c) + '</div></div>').join('');
     renderCategoryInventories(data.category_inventories ?? []);
+    const banks = data.bank_summary;
+    $('bankOverview').hidden = !banks;
+    if (banks) $('bankOverviewText').textContent = banks.cuts
+        ? `${fmt(banks.observed)} IDs ATS observados · ${fmt(banks.retrospective)} con evidencia retrospectiva · corte ${banks.latest_date}`
+        : 'No hay cortes bancarios en el rango seleccionado.';
     $('weeklyrows').innerHTML = data.weekly.map(w => `<tr>
         <td>${esc(w.start)} — ${esc(w.end)}</td><td>${fmt(w.captures)}</td>
         <td>${w.valid_days} / ${w.elapsed_days}</td><td>${fmt(w.new)}</td>
@@ -192,6 +201,59 @@ function render(data) {
     chart('weeklycoverage', data.weekly.map(w => [periodLabel(w), w.coverage_pct]), 'Cobertura semanal (%)', 1, 100);
     chart('weeklymean', data.weekly.map(w => [periodLabel(w), w.daily_mean]), 'Publicaciones por día', 2);
     renderTables();
+}
+
+function bankLink(address, text) {
+    return /^https?:\/\//i.test(address)
+        ? `<a href="${esc(address)}" target="_blank" rel="noopener">${esc(text)}</a>` : '';
+}
+
+function renderBankRows() {
+    if (!bankAnalysis) return;
+    const names = Object.fromEntries(bankAnalysis.coverage.map(c => [c.employer, c.name]));
+    const query = $('bankSearch').value.trim().toLowerCase();
+    const rows = bankAnalysis.rows.filter(r => `${r.title} ${r.requisition_id}`.toLowerCase().includes(query));
+    $('bankRows').innerHTML = rows.map(r => `<tr>
+        <td><b>${esc(r.title)}</b><small>${esc(names[r.employer])} · ${esc(r.seniority)}</small></td>
+        <td>${esc(r.requisition_id)}</td><td>${esc(r.family)}<small>${esc(r.location)}</small></td>
+        <td>Primera observación ${esc(r.first_seen)}<small>Última observación ${esc(r.observed_date)}<br>
+        Publicación ${esc(r.first_published)}<br>Límite de postulación ${esc(r.application_deadline)}
+        ${r.header_deadline ? `<br>Límite en encabezado ${esc(r.header_deadline)}` : ''}</small></td>
+        <td><span class="tag ${r.status === 'activa' ? '' : 'amber'}">${esc(labels[r.status])}</span>
+        <details class="search-results"><summary>${r.evidence_type === 'retrospectiva'
+            ? 'Evidencia retrospectiva' : 'Evidencia del corte'}</summary>
+            <p>${esc(r.evidence)}</p>${bankLink(r.url, 'Ver ficha oficial')}
+        </details></td></tr>`).join('') || '<tr><td colspan="5" class="empty">Sin requisiciones registradas para estos filtros.</td></tr>';
+}
+
+async function refreshBanks() {
+    const current = ++bankRequestId;
+    const status = $('bankStatus');
+    status.classList.remove('error');
+    status.textContent = 'Consultando portales bancarios registrados…';
+    try {
+        const params = new URLSearchParams({employer: $('bankEmployer').value,
+            from: $('bankFrom').value, to: $('bankTo').value});
+        const data = await get('/api/banks?' + params);
+        if (current !== bankRequestId) return;
+        bankAnalysis = data;
+        status.textContent = data.cuts
+            ? `${fmt(data.observed)} IDs ATS observados · ${fmt(data.retrospective)} retrospectivos · último corte ${data.latest_date}`
+            : 'Sin cortes bancarios en el rango seleccionado.';
+        $('bankCoverage').innerHTML = data.coverage.map(c => `<tr>
+            <td><b>${esc(c.name)}</b></td><td>${esc(c.date)}</td>
+            <td><span class="tag ${c.status === 'completa' ? '' : 'amber'}">${esc(labels[c.status])}</span>
+                <small>${esc(c.reason)} · ${bankLink(c.source_urls[0], 'Portal oficial')}</small></td>
+            <td>${c.date ? fmt(c.observed) : 'N/D'}</td><td>${fmt(c.verified_open)}</td></tr>`).join('');
+        renderBankRows();
+    } catch (error) {
+        if (current !== bankRequestId) return;
+        bankAnalysis = null;
+        $('bankCoverage').innerHTML = '';
+        $('bankRows').innerHTML = '';
+        status.textContent = error.message;
+        status.classList.add('error');
+    }
 }
 
 function renderHistory(data) {
@@ -219,7 +281,8 @@ function renderHistory(data) {
     $('reviews').className = data.reviews.length ? '' : 'empty';
     $('reviews').innerHTML = data.reviews.length ? data.reviews.map(r =>
         `<div class="review"><b>${esc(r.period_start)} — ${esc(r.period_end)}</b>
-         <p>${esc(r.summary)}</p><button class="btn weekly-download" data-id="${esc(r.id)}">Descargar corte</button></div>`
+         <p>${esc(r.summary)}</p>${r.banks?.cuts ? `<p>Portales bancarios · ${fmt(r.banks.observed)} IDs observados · ${fmt(r.banks.retrospective)} retrospectivos.</p>` : ''}
+         <button class="btn weekly-download" data-id="${esc(r.id)}">Descargar corte</button></div>`
     ).join('') : 'Sin informes semanales todavía.';
     document.querySelectorAll('.weekly-download').forEach(button => {
         button.onclick = () => download(data.reviews.find(r => r.id === button.dataset.id),
@@ -248,6 +311,7 @@ async function refresh() {
         analysis = data;
         render(data);
         renderHistory(data);
+        if (currentView === 'banks') await refreshBanks();
         $('lastupdate').textContent = data.latest_date
             ? 'Última captura: ' + data.latest_date + ' · ' + data.run_count + ' capturas guardadas'
             : 'Sin capturas guardadas';
@@ -275,6 +339,10 @@ function download(data, name, type = 'application/json') {
 }
 
 $('export').onclick = () => {
+    if (currentView === 'banks') {
+        if (bankAnalysis) download(bankAnalysis, 'corte-vacantes-bancarias.json');
+        return;
+    }
     if (!analysis) return;
     const rows = analysis.rows;
     if (!rows.length) return download([], 'vacantes-filtradas.json');
@@ -309,6 +377,12 @@ async function upload(input, endpoint, status) {
 }
 
 $('importRun').onclick = () => upload('runfile', '/api/runs', 'importstatus');
+$('importBank').onclick = () => upload('bankFile', '/api/banks', 'bankImportStatus');
+$('openBankPanel').onclick = () => navigate('banks');
+['bankEmployer', 'bankFrom', 'bankTo'].forEach(id => $(id).onchange = () => {
+    if (!staticPreview) refreshBanks();
+});
+$('bankSearch').oninput = renderBankRows;
 $('importHist').onclick = () => upload('histfile', '/api/historical', 'histstatus');
 $('refresh').onclick = refresh;
 ['platform', 'family', 'market', 'seniority', 'modality', 'from', 'to'].forEach(id => $(id).onchange = refresh);
@@ -373,7 +447,7 @@ if (staticPreview) {
         link,
         ' en el puerto configurado en WORKFORCE_PORT (8000 por defecto).'
     );
-    ['refresh', 'export', 'importRun', 'importHist', 'rawexport'].forEach(id => {
+    ['refresh', 'export', 'importRun', 'importHist', 'importBank', 'rawexport'].forEach(id => {
         $(id).disabled = true;
     });
 } else {

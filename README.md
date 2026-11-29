@@ -33,6 +33,7 @@ dependencias están en `pyproject.toml`.
 | `observation` | Datos del anuncio, evidencia, estado y vínculo entre plataformas por captura |
 | `historical_source` | Valores de 2025 con alcance, fuente, cobertura y comparabilidad |
 | `weekly_report` | Informe conservado en el primer cierre procesado de cada periodo |
+| `bank_capture` | Cortes de los portales oficiales con cobertura por banco y requisiciones ATS |
 
 El inicio incorpora la prueba de acceso del 25 de noviembre ya presente en el proyecto. Sus
 cuatro fichas conservan el estado `no_verificable` y ninguna de las cinco plataformas obtuvo
@@ -47,6 +48,7 @@ en `runs`. Si el arranque falla, consulte `docker compose logs --tail=100 dashbo
 | Tarea | Hora de Ciudad de México | Periodo |
 |---|---|---|
 | Capturar vacantes de plataformas | Alrededor de las 18:00 | Diario del 25 de noviembre al 20 de diciembre |
+| Corte inicial de vacantes bancarias | Alrededor de las 08:00 | Diario, con línea base documental desde el 20 de noviembre |
 | Consolidar cortes de vacantes | Alrededor de las 21:00 | 1, 8, 15 y 20 de diciembre |
 
 La tarea diaria produce un JSON con `run_id`, `date`, `observed_at`,
@@ -56,6 +58,7 @@ del repositorio entregan los archivos desde la raíz:
 
 ```sh
 python3 -m src.workforce stage run /ruta/a/captura.json
+python3 -m src.workforce stage bank /ruta/a/corte-bancario.json
 python3 -m src.workforce stage historical /ruta/a/fuente-2025.json
 ```
 
@@ -66,9 +69,10 @@ fecha del corte correspondiente:
 python3 -m src.workforce weekly 2026-12-01
 ```
 
-Estos comandos requieren Python 3.10 o posterior. Escriben la entrega en `data/inbox` y
-muestran la ruta del acuse esperado. El panel consume la cola automáticamente mientras
-Docker está en ejecución y confirma el resultado en `data/receipts`. Las capturas y fuentes
+Estos comandos requieren Python 3.10 o posterior. Escriben la entrega en `data/inbox`
+o `data/bank_inbox` según el origen y muestran la ruta del acuse esperado. El panel consume
+la cola automáticamente mientras Docker está en ejecución y confirma el resultado en
+`data/receipts`. Las capturas y fuentes
 se procesan antes de los informes semanales. El acuse de una captura incluye el conteo
 guardado y los indicadores que usa el panel. El navegador consulta el panel cada minuto
 mientras la pestaña está visible.
@@ -78,6 +82,19 @@ incorporarse desde **Registro de vacantes** o **Comparativa histórica**. Las do
 aceptan los mismos contratos que la línea de comandos. Los reintentos de un mismo
 `run_id` con el mismo archivo son idempotentes. Si un acuse indica rechazo, conserve
 la evidencia de la entrega original y use un nuevo identificador para el contenido corregido.
+
+## Portales bancarios
+
+La vista **Vacantes bancarias** consulta aportaciones de Banorte, BBVA México y
+Santander/Openbank. Para incorporarlas, inicie la imagen actual del dashboard. El proceso
+lee las entregas `bank` de `data/bank_inbox` y escribe el acuse en `data/receipts`.
+La vista también permite importar el JSON desde el panel cuando la tarea se ejecuta en
+un entorno sin acceso a la computadora local. El esquema de entrada está en `bank_panel`
+dentro de `protocol.json`.
+
+El panel bancario cuenta IDs ATS distintos por empleador y muestra la cobertura del último
+corte, el estado documentado y la evidencia retrospectiva. Los indicadores de plataformas
+siguen basados en IDs de anuncios. El cierre semanal incluye métricas para ambos orígenes.
 
 ## Medición y simulación
 
