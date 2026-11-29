@@ -2,7 +2,7 @@
 -- Sidhartha Research
 -- Analysis of the technology labor market in México 2025–2026
 -- PostgreSQL Schema
--- Version: 2.0
+-- Version: 3.0
 --
 -- Methodological principle:
 --
@@ -117,6 +117,23 @@ CREATE TABLE IF NOT EXISTS workforce.weekly_report (
     report jsonb NOT NULL,
     PRIMARY KEY (period_start, period_end),
     CHECK (period_start <= period_end)
+);
+
+CREATE TABLE IF NOT EXISTS workforce.bank_capture (
+    run_id text PRIMARY KEY,
+    capture_date date NOT NULL,
+    observed_at timestamptz,
+    payload_hash text NOT NULL,
+    payload jsonb NOT NULL CHECK (jsonb_typeof(payload) = 'object'),
+    ingested_at timestamptz NOT NULL DEFAULT now(),
+    CHECK (
+        observed_at IS NULL
+        OR capture_date = (observed_at AT TIME ZONE 'America/Mexico_City')::date
+    )
+);
+
+CREATE INDEX IF NOT EXISTS bank_capture_date_idx ON workforce.bank_capture (
+    capture_date, observed_at
 );
 
 COMMIT;

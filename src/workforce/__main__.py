@@ -19,6 +19,7 @@ from src.workforce.contracts import (
     validate_historical,
     validate_run,
 )
+from src.workforce.contracts.banks import validate_bank_run
 from src.workforce.storage.files import write_json
 
 
@@ -28,12 +29,17 @@ def stage(args):
     if args.kind == "run":
         validate_run(document)
         name = f"capture-{document['run_id']}.json"
+    elif args.kind == "bank":
+        validate_bank_run(document)
+        document = {**document, "kind": "bank"}
+        name = f"bank-{document['run_id']}.json"
     else:
         validate_historical(document)
         # File name comes from a digest to allow source IDs with arbitrary text.
         name = f"historical-{sha256(document['id'].encode()).hexdigest()}.json"
         document = {"kind": "historical", "source": document}
-    target = Path(args.directory) / "inbox" / name
+    inbox = "bank_inbox" if args.kind == "bank" else "inbox"
+    target = Path(args.directory) / inbox / name
     write_json(target, document, replace=False)
     return {
         "queued": str(target),
@@ -47,7 +53,7 @@ def main():
     for command in ("sync", "init", "state"):
         sub.add_parser(command)
     enqueue = sub.add_parser("stage")
-    enqueue.add_argument("kind", choices=("run", "historical"))
+    enqueue.add_argument("kind", choices=("run", "bank", "historical"))
     enqueue.add_argument("file")
     enqueue.add_argument("--directory", default="data")
     weekly = sub.add_parser("weekly")

@@ -6,6 +6,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 
 from ..contracts import PLATFORMS, PROTOCOL, TZ, day, instant
+from .banks import analyze_banks
 
 FILTERS = ("platform", "family", "market", "seniority", "modality", "status")
 PENDING = "Elegibilidad pendiente"
@@ -334,6 +335,11 @@ def weekly_report(state, start, end):
         "metrics": data["metrics"],
         "weekly": summary,
         "by_platform": by_platform,
+        "banks": {
+            key: value
+            for key, value in analyze_banks(state, start, end).items()
+            if key != "rows"
+        },
         "daily": data["series"],
         "distribution": data["distribution"],
         "comparisons_2025": [item for item in comparisons(state) if item["end"] == end],

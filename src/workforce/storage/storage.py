@@ -13,6 +13,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from ..contracts import PACKAGE, Conflict, validate_historical, validate_run
+from ..contracts.banks import validate_bank_run
 from ..dashboard.analytics import weekly_report
 
 ROOT = Path(os.getenv("WORKFORCE_ROOT", Path(__file__).resolve().parents[3]))
@@ -81,7 +82,7 @@ def init_db():
         # Record the consolidated version separately so existing databases run it once.
         name = path.name
         if name == "001_initial_schema.sql":
-            name = "001_initial_schema.sql@2"
+            name = "001_initial_schema.sql@3"
         with connect() as conn:
             conn.execute("SELECT pg_advisory_xact_lock(220261125)")
             if conn.execute(
@@ -200,6 +201,33 @@ def historical_row(row):
     }
 
 
+def save_bank_run(run):
+    validate_bank_run(run)
+    digest = content_hash(run)
+    with connect() as conn:
+        inserted = conn.execute(
+            """
+            INSERT INTO workforce.bank_capture
+                (run_id, capture_date, observed_at, payload_hash, payload)
+            VALUES (%s, %s, %s, %s, %s) ON CONFLICT DO NOTHING RETURNING run_id
+            """,
+            (*values(run, ("run_id", "date", "observed_at")), digest, Jsonb(run)),
+        ).fetchone()
+        if not inserted:
+            old = conn.execute(
+                "SELECT payload_hash FROM workforce.bank_capture WHERE run_id = %s",
+                (run["run_id"],),
+            ).fetchone()
+            if old["payload_hash"] != digest:
+                raise Conflict("El run_id bancario ya existe con contenido distinto.")
+    return {
+        "idempotent": not bool(inserted),
+        "bank_run_id": run["run_id"],
+        "persisted_records": len(run["records"]),
+        "persisted_employers": len(run["coverage"]),
+    }
+
+
 def save_historical(source):
     validate_historical(source)
     with connect() as conn:
@@ -265,7 +293,19 @@ def read_state(conn=None):
             "SELECT * FROM workforce.weekly_report ORDER BY period_start"
         )
     ]
-    return {"runs": list(runs.values()), "historical": historical, "reviews": reviews}
+    bank_runs = [
+        row["payload"]
+        for row in conn.execute(
+            "SELECT payload FROM workforce.bank_capture "
+            "ORDER BY capture_date, observed_at, run_id"
+        )
+    ]
+    return {
+        "runs": list(runs.values()),
+        "bank_runs": bank_runs,
+        "historical": historical,
+        "reviews": reviews,
+    }
 
 
 def save_weekly(start, end):
