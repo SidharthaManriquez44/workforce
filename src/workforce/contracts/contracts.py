@@ -194,10 +194,21 @@ def validate_category_inventory(coverage):
         and nonempty(inventory["name"])
         and nonempty(inventory["date_window"])
         and url(inventory["source_url"])
-        and isinstance(results, list)
-        and (reported is None or len(results) <= reported),
+        and isinstance(results, list),
         f"{platform}: inventario de categoría inválido.",
     )
+    if reported is not None and len(results) > reported:
+        gap = inventory.get("reconciliation_gap")
+        require(
+            isinstance(gap, dict)
+            and count(gap.get("reported_count"))
+            and gap["reported_count"] == reported
+            and count(gap.get("distinct_ids"))
+            and gap["distinct_ids"] == len(results)
+            and count(gap.get("difference"))
+            and gap["difference"] == len(results) - reported,
+            f"{platform}: documente la diferencia entre el total reportado y los IDs.",
+        )
     identifiers = set()
     for result in results:
         fields(

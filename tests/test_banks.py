@@ -71,6 +71,26 @@ def test_banks_deduplicate_ats_without_counting_historical_or_old_active_as_curr
     assert all(item["verified_open"] is None for item in output["coverage"])
 
 
+def test_bank_history_keeps_revalidations_and_reports_pending_capture_dates():
+    original = bank_capture("2026-11-25", [requisition()])
+    duplicate = dict(
+        original, run_id="repeat", records=[requisition(identifier="ats123")]
+    )
+    revalidation = bank_capture("2026-11-26", [requisition(identifier="ats123")])
+    pending = bank_capture("2026-11-27", [], untouched=True)
+    output = analyze_banks(
+        {"bank_runs": [duplicate, pending, original, revalidation]}, end="2026-11-27"
+    )
+    assert output["observed"] == 1
+    assert output["latest_date"] == "2026-11-26"
+    assert output["latest_capture_date"] == "2026-11-27"
+    assert output["daily"] == [
+        {"date": "2026-11-25", "observed": 1},
+        {"date": "2026-11-26", "observed": 1},
+        {"date": "2026-11-27", "observed": None},
+    ]
+
+
 def test_banks_validate_sources_duplicate_ids_and_retrospective_status():
     run = bank_capture("2026-11-25", [requisition()])
     duplicate = deepcopy(run)

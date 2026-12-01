@@ -139,7 +139,11 @@
                 <article class="card">
                     <div class="sectionhead">
                         <div><h2>Historial diario de observaciones</h2>
-                            <p>Anuncios de bolsas de trabajo por fecha de captura, con sus revalidaciones</p></div>
+                            <p id="historySeriesNote">Anuncios de bolsas de trabajo por fecha de captura, con sus revalidaciones</p></div>
+                        <select id="historySource" aria-label="Fuente del historial diario">
+                            <option value="platforms">Bolsas de trabajo</option>
+                            <option value="banks">Portales bancarios</option>
+                        </select>
                         </div>
                     <div id="serieschart" class="chart"></div>
                 </article>
@@ -176,7 +180,7 @@
                 <p class="subtitle">Las capturas se guardan de forma acumulativa. Puede importar un JSON con el mismo
                     contrato.</p>
                 <div class="upload">Se validan fechas, evidencias, duplicados y conteos antes de guardar.<br><input
-                        type="file" id="runfile" accept=".json,application/json">
+                        type="file" id="runfile" accept=".json,application/json" multiple>
                     <button class="btn" id="importRun">Validar y guardar corte</button>
                     <div id="importstatus" role="status"></div>
                 </div>
@@ -209,8 +213,8 @@
             </article>
             <article class="card upload">
                 <h2 class="smalltitle">Importar corte bancario</h2>
-                <p class="caption">Use el JSON de la tarea bancaria.</p>
-                <input type="file" id="bankFile" accept=".json,application/json">
+                <p class="caption">Seleccione uno o varios JSON de la tarea bancaria.</p>
+                <input type="file" id="bankFile" accept=".json,application/json" multiple>
                 <button class="btn" id="importBank">Validar y guardar corte</button>
                 <div id="bankImportStatus" role="status"></div>
             </article>

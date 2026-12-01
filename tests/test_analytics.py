@@ -153,9 +153,21 @@ class AnalyticsTests(unittest.TestCase):
         self.assertEqual(result["metrics"]["observed"], 0)
 
         occ = next(c for c in audit["coverage"] if c["platform"] == "OCC")
+        inventory = occ["category_inventory"]
+        inventory["results"].append(dict(inventory["results"][0], platform_id="124"))
+        with self.assertRaisesRegex(Invalid, "documente la diferencia"):
+            validate_run(audit)
+        inventory["reconciliation_gap"] = {
+            "reported_count": 1,
+            "distinct_ids": 2,
+            "difference": 1,
+        }
+        validate_run(audit)
+
         occ["reported_count"] = 2
+        del inventory["reconciliation_gap"]
         rows = occ["category_inventory"]["results"]
-        rows.append(dict(rows[0]))
+        rows[1] = dict(rows[0])
         with self.assertRaisesRegex(Invalid, "ID repetido"):
             validate_run(audit)
 

@@ -424,6 +424,16 @@
         font: 700 13px Manrope, sans-serif;
     }
 
+    #historySource {
+        max-width: 45%;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 6px;
+        background: white;
+        color: var(--ink);
+        font-size: 11px;
+    }
+
     .sectionhead {
         display: flex;
         align-items: center;

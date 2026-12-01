@@ -129,6 +129,7 @@
     "fields": ["name", "date_window", "source_url", "results"],
     "result_fields": ["platform_id", "publication_raw", "page", "url"],
     "count_definition": "La fila de alcance general conserva reported_count y sus IDs en results. Su extracted_count es cero porque no introduce observaciones temáticas.",
+    "reconciliation_gap": "Si results supera reported_count, registre category_inventory.reconciliation_gap con reported_count, distinct_ids y difference (distinct_ids menos reported_count). Conserve todos los IDs observados y mantenga cobertura parcial.",
     "other_platforms": "Las filas de plataformas que no se midieron pueden referenciar su captura anterior con carried_forward_from y extracted_count = 0."
   },
   "status_values": [

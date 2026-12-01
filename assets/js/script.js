@@ -205,13 +205,25 @@ function renderSourceCharts(data) {
         retrospective: c.retrospective
     })));
     $('bankLegend').hidden = !banks?.observed;
-    $('bankChartNote').textContent = banks?.latest_date
-        ? `${fmt(banks.observed)} requisiciones registradas · último corte ${dateText(banks.latest_date)}`
+    const lastBankCapture = banks?.latest_capture_date ?? banks?.latest_date;
+    $('bankChartNote').textContent = lastBankCapture
+        ? `${fmt(banks.observed)} requisiciones únicas en el periodo · último corte ${dateText(lastBankCapture)}`
         : 'Sin cortes bancarios en el periodo.';
     $('coverage').innerHTML = data.coverage.map(c => auditRow(c, c.platform, searchReconciliation(c))).join('');
     $('bankOverviewCoverage').innerHTML = bankSources.map(c => auditRow(c, c.name,
         `<br>Activas verificadas en el corte · ${fmt(c.verified_open)}<br>${bankLink(c.source_urls[0], 'Consultar fuente oficial')}`
     )).join('') || '<p class="caption">Sin información de portales bancarios.</p>';
+}
+
+function renderObservationHistory(data) {
+    const showBanks = $('historySource').value === 'banks';
+    const bankDays = new Map((data.bank_summary?.daily ?? []).map(day => [day.date, day.observed]));
+    $('historySeriesNote').textContent = showBanks
+        ? 'IDs ATS por fecha de captura, incluidas revalidaciones y evidencia retrospectiva'
+        : 'Anuncios de bolsas de trabajo por fecha de captura, con sus revalidaciones';
+    chart('serieschart', data.series.map(day => [
+        shortDay(day.date), showBanks ? bankDays.get(day.date) : day.observed
+    ]), showBanks ? 'Requisiciones diarias por fecha de captura' : 'Anuncios diarios por fecha de captura');
 }
 
 function render(data) {
@@ -231,7 +243,7 @@ function render(data) {
         <td><span class="tag ${w.daily_mean === null ? 'amber' : ''}">${w.elapsed_days === 0
             ? 'Pendiente' : w.daily_mean === null ? 'Cobertura o fechas insuficientes' : 'Periodo observado'}</span></td></tr>`).join('');
     chart('familychart', Object.entries(data.distribution.family), 'Anuncios por especialidad');
-    chart('serieschart', data.series.map(d => [shortDay(d.date), d.observed]), 'Observaciones diarias');
+    renderObservationHistory(data);
     chart('weeklycoverage', data.weekly.map(w => [periodLabel(w), w.coverage_pct]), 'Cobertura semanal (%)', 1, 100);
     chart('weeklymean', data.weekly.map(w => [periodLabel(w), w.daily_mean]), 'Publicaciones por día', 2);
     renderTables();
@@ -271,8 +283,9 @@ async function refreshBanks() {
         const data = await get('/api/banks?' + params);
         if (current !== bankRequestId) return;
         bankAnalysis = data;
-        status.textContent = data.cuts
-            ? `${fmt(data.observed)} IDs ATS observados · ${fmt(data.retrospective)} retrospectivos · último corte ${data.latest_date}`
+        const lastBankCapture = data.latest_capture_date ?? data.latest_date;
+        status.textContent = lastBankCapture
+            ? `${fmt(data.observed)} IDs ATS únicos en el periodo · ${fmt(data.retrospective)} retrospectivos · último corte ${lastBankCapture}`
             : 'Sin cortes bancarios en el rango seleccionado.';
         $('bankCoverage').innerHTML = data.coverage.map(c => `<tr>
             <td><b>${esc(c.name)}</b></td><td>${esc(c.date)}</td>
@@ -346,7 +359,8 @@ async function refresh() {
         render(data);
         renderHistory(data);
         if (currentView === 'banks') await refreshBanks();
-        const latest = [data.metrics.last_day, data.bank_summary?.latest_date].filter(Boolean).sort().pop();
+        const lastBankCapture = data.bank_summary?.latest_capture_date ?? data.bank_summary?.latest_date;
+        const latest = [data.metrics.last_day, lastBankCapture].filter(Boolean).sort().pop();
         $('lastupdate').textContent = latest
             ? 'Última captura del periodo · ' + dateText(latest)
             : 'Sin capturas en el periodo';
@@ -393,26 +407,46 @@ $('rawexport').onclick = async () => {
     }
 };
 
-async function upload(input, endpoint, status) {
-    try {
-        const file = $(input).files[0];
-        if (!file) throw Error('Seleccione un archivo JSON.');
-        const payload = JSON.parse(await file.text());
-        const r = await fetch(endpoint, {
-            method: 'POST',
-            headers: {'content-type': 'application/json'},
-            body: JSON.stringify(payload)
-        }), data = await r.json();
-        if (!r.ok) throw Error(data.error || 'El contrato requiere un objeto JSON válido.');
-        $(status).textContent = data.idempotent ? 'Este corte ya estaba guardado.' : 'Guardado correctamente.';
-        await refresh();
-    } catch (e) {
-        $(status).textContent = e.message
+async function upload(input, endpoint, status, button) {
+    const files = Array.from($(input).files);
+    if (!files.length) {
+        $(status).textContent = 'Seleccione un archivo JSON.';
+        return;
     }
+    button.disabled = true;
+    $(status).textContent = 'Validando archivos…';
+    const results = [];
+    let saved = false;
+    for (const file of files) {
+        try {
+            const payload = JSON.parse(await file.text());
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                headers: {'content-type': 'application/json'},
+                body: JSON.stringify(payload)
+            });
+            const data = await response.json();
+            if (!response.ok) throw Error(data.error || 'El contrato requiere un objeto JSON válido.');
+            const count = data.persisted_records ?? payload.records?.length;
+            const evidence = count == null ? '' : ` · ${payload.date} · ${fmt(count)} registros`;
+            results.push(`${file.name} · ${data.idempotent ? 'Ya estaba guardado' : 'Guardado'}${evidence}`);
+            saved = true;
+        } catch (error) {
+            results.push(`${file.name} · ${error.message}`);
+        }
+    }
+    $(status).replaceChildren(...results.map(result => {
+        const row = document.createElement('div');
+        row.textContent = result;
+        return row;
+    }));
+    if (saved) await refresh();
+    button.disabled = false;
 }
 
-$('importRun').onclick = () => upload('runfile', '/api/runs', 'importstatus');
-$('importBank').onclick = () => upload('bankFile', '/api/banks', 'bankImportStatus');
+$('importRun').onclick = event => upload('runfile', '/api/runs', 'importstatus', event.currentTarget);
+$('importBank').onclick = event => upload('bankFile', '/api/banks', 'bankImportStatus', event.currentTarget);
+$('historySource').onchange = () => { if (analysis) renderObservationHistory(analysis); };
 $('openBankPanel').onclick = () => {
     $('bankFrom').value = $('from').value;
     $('bankTo').value = $('to').value;
@@ -425,7 +459,7 @@ $('openBankPanel').onclick = () => {
     if (!staticPreview) refreshBanks();
 });
 $('bankSearch').oninput = renderBankRows;
-$('importHist').onclick = () => upload('histfile', '/api/historical', 'histstatus');
+$('importHist').onclick = event => upload('histfile', '/api/historical', 'histstatus', event.currentTarget);
 $('refresh').onclick = refresh;
 ['platform', 'family', 'market', 'seniority', 'modality', 'from', 'to'].forEach(id => $(id).onchange = refresh);
 $('search').oninput = renderTables;

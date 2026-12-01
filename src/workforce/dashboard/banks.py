@@ -2,6 +2,7 @@
 Requisition-based measures for the employer career sites.
 """
 
+from collections import defaultdict
 from datetime import datetime
 
 from ..contracts import TZ, instant
@@ -23,6 +24,7 @@ def analyze_banks(state, start=None, end=None, employer=None):
         ),
     )
     first_seen, latest, audits = {}, {}, {}
+    daily_records, daily_audits = {}, defaultdict(dict)
     cuts = 0
     for run in ordered:
         captured = run["date"]
@@ -30,16 +32,20 @@ def analyze_banks(state, start=None, end=None, employer=None):
             break
         in_range = start <= captured
         measured = False
+        if in_range:
+            daily_records.setdefault(captured, set())
         for audit in run["coverage"]:
             bank = audit["employer"]
             if in_range and bank in employers and audit["status"] != "pendiente":
                 audits[bank] = dict(audit, date=captured, run_id=run["run_id"])
+                daily_audits[captured][bank] = audit
                 measured = True
         cuts += measured
         for record in run["records"]:
             key = bank_identity(record)
             first_seen.setdefault(key, captured)
             if in_range and record["employer"] in employers:
+                daily_records[captured].add(key)
                 latest[key] = dict(
                     record,
                     first_seen=first_seen[key],
@@ -86,6 +92,20 @@ def analyze_banks(state, start=None, end=None, employer=None):
             )
         )
 
+    daily = []
+    for captured, records in daily_records.items():
+        audits_today = daily_audits[captured]
+        confirmed_empty = len(audits_today) == len(employers) and all(
+            audit["status"] == "completa" and audit["reported_count"] == 0
+            for audit in audits_today.values()
+        )
+        daily.append(
+            {
+                "date": captured,
+                "observed": len(records) if records or confirmed_empty else None,
+            }
+        )
+
     return {
         "from": start,
         "to": end,
@@ -95,4 +115,6 @@ def analyze_banks(state, start=None, end=None, employer=None):
         "observed": len(rows),
         "retrospective": sum(row["evidence_type"] == "retrospectiva" for row in rows),
         "latest_date": max((c["date"] for c in coverage if c["date"]), default=None),
+        "latest_capture_date": max(daily_records, default=None),
+        "daily": daily,
     }
