@@ -174,7 +174,15 @@
                 <option value="activa">Activa verificada</option>
                 <option value="cerrada">Cerrada</option>
                 <option value="no_verificable">No verificable</option>
-            </select></label></div>
+            </select></label>
+                <label>Contratación<select id="recruitmentChannel">
+                    <option value="">Todos los anuncios</option>
+                    <option value="directa">Contratación directa</option>
+                    <option value="consultoria">Intermediación por consultoría</option>
+                    <option value="publisher">Anunciante consultoría</option>
+                    <option value="sin_verificar">Canal sin verificar</option>
+                </select></label>
+            </div>
             <div id="fulltable"></div>
             <div class="card" style="margin-top:20px"><h2 class="smalltitle">Incorporar un corte documentado</h2>
                 <p class="subtitle">Las capturas se guardan de forma acumulativa. Puede importar un JSON con el mismo
@@ -197,6 +205,18 @@
             </div>
             <p class="caption" id="bankStatus" role="status"></p>
             <article class="card tablecard">
+                <div class="tablehead">
+                    <h2 class="smalltitle">Canales documentados por banco</h2>
+                    <p class="caption">Las coincidencias requieren el mismo banco y su ID corporativo explícito.
+                        La cobertura parcial y los clientes sin identificar limitan cualquier conclusión sobre exclusividad.</p>
+                    <p class="caption" id="bankRecruitmentNote"></p>
+                </div>
+                <div class="tablewrap"><table><thead><tr>
+                    <th>Banco</th><th>IDs en portal corporativo</th>
+                    <th>Oportunidades vía consultoría</th><th>Vinculadas al portal por ID ATS</th>
+                </tr></thead><tbody id="bankRecruitment"></tbody></table></div>
+            </article>
+            <article class="card tablecard">
                 <div class="tablehead"><h2 class="smalltitle">Cobertura del último corte por empleador</h2></div>
                 <div class="tablewrap"><table><thead><tr>
                     <th>Empleador</th><th>Fecha del corte</th><th>Cobertura y evidencia</th>
@@ -207,7 +227,7 @@
                 <div class="tablehead"><h2 class="smalltitle">Requisiciones de TI</h2>
                     <p class="caption">Una fila por empleador e ID ATS. La fecha de observación y el cierre de postulación son campos distintos.</p></div>
                 <div class="tablewrap"><table><thead><tr>
-                    <th>Empleador / puesto</th><th>ID ATS</th><th>Especialidad / ubicación</th>
+                    <th>Empleador / puesto</th><th>ID corporativo o de ficha</th><th>Especialidad / ubicación</th>
                     <th>Fechas</th><th>Estado y evidencia</th>
                 </tr></thead><tbody id="bankRows"></tbody></table></div>
             </article>

@@ -47,7 +47,7 @@ def analyze(state, filters=None, as_of=None):
 
     daily_records = defaultdict(dict)
     daily_coverage = defaultdict(dict)
-    first, canonical, latest_coverage = {}, {}, {}
+    first, canonical, recruitment, latest_coverage = {}, {}, {}, {}
     category_inventories = {}
     selected_runs = []
     for run in runs:
@@ -59,9 +59,12 @@ def analyze(state, filters=None, as_of=None):
             first.setdefault(key, captured)
             if record["canonical_id"]:
                 canonical[key] = record
+            if record.get("recruitment"):
+                recruitment[key] = record["recruitment"]
             if start <= captured <= end:
                 daily_records[captured][key] = dict(
                     record,
+                    recruitment=recruitment.get(key),
                     observed_at=run["observed_at"],
                     observation_date=captured,
                     first_observed=first[key],
@@ -275,6 +278,66 @@ def overview(state, filters=None, as_of=None):
     banks = analyze_banks(state, platforms["from"], platforms["to"])
     del banks["rows"]
     return {**platforms, "bank_summary": banks}
+
+
+def bank_recruitment(rows, banks):
+    employers = {audit["employer"] for audit in banks["coverage"]}
+    direct_ids = {
+        (row["employer"], row["requisition_id"].upper()) for row in banks["rows"]
+    }
+    consultants = []
+    documented_ids = defaultdict(set)
+    assigned = set()
+    for row in rows:
+        evidence = row.get("recruitment")
+        if (
+            row["market"] == PENDING
+            or not evidence
+            or evidence["channel"] != "consultoria"
+        ):
+            continue
+        bank = evidence.get("bank_employer")
+        ats = evidence.get("bank_requisition_id")
+        group = opportunity(row)
+        consultants.append((bank, ats, group))
+        if bank:
+            assigned.add(group)
+            if ats:
+                documented_ids[bank, group].add(ats.upper())
+
+    intermediated, overlaps = defaultdict(set), defaultdict(set)
+    unassigned = set()
+    for bank, ats, group in consultants:
+        if not bank:
+            if group not in assigned:
+                unassigned.add(group)
+            continue
+        if bank not in employers:
+            continue
+        ids = documented_ids[bank, group]
+        if ats:
+            ats = ats.upper()
+        elif len(ids) == 1:
+            ats = next(iter(ids))
+        key = ("ats", ats) if ats else group
+        intermediated[bank].add(key)
+        if (bank, ats) in direct_ids:
+            overlaps[bank].add(key)
+    return {
+        "banks": [
+            {
+                "employer": audit["employer"],
+                "name": audit["name"],
+                "portal": audit["observed"]
+                or (0 if audit["status"] == "completa" else None),
+                "consultancies": len(intermediated[audit["employer"]]),
+                "both": len(overlaps[audit["employer"]]),
+            }
+            for audit in banks["coverage"]
+            if audit["date"] or audit["employer"] in intermediated
+        ],
+        "consultancies_without_bank": len(unassigned),
+    }
 
 
 def comparisons(state):

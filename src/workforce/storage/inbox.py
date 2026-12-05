@@ -12,6 +12,8 @@ from ..dashboard.analytics import analyze
 from .files import write_json
 from .storage import read_state, save_bank_run, save_historical, save_run, save_weekly
 
+BANK_INBOX_REVISION = 2
+
 
 def data_dir():
     return Path(os.getenv("WORKFORCE_DATA_DIR", "data"))
@@ -48,8 +50,16 @@ def sync():
     # Capture and historical documents precede weekly consolidation.
     for path in sorted(candidates, key=lambda item: item.name.startswith("weekly-")):
         receipt = root / "receipts" / path.name
+        is_bank = path.parent.name == "bank_inbox"
         if receipt.exists():
-            continue
+            if not is_bank:
+                continue
+            previous = json.loads(receipt.read_text(encoding="utf-8"))
+            if (
+                previous.get("status") != "rechazado"
+                or previous.get("bank_inbox_revision") == BANK_INBOX_REVISION
+            ):
+                continue
         try:
             document = json.loads(path.read_text(encoding="utf-8"))
             result = process(document)
@@ -64,6 +74,8 @@ def sync():
             output = {"status": "guardado", "result": result}
         except (Invalid, json.JSONDecodeError) as exc:
             output = {"status": "rechazado", "error": str(exc)}
+            if is_bank:
+                output["bank_inbox_revision"] = BANK_INBOX_REVISION
         write_json(receipt, output)
         received.append(receipt.name)
     return received

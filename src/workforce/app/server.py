@@ -14,7 +14,13 @@ from fastapi.staticfiles import StaticFiles
 
 from ..contracts import PROTOCOL, Conflict, Invalid, day
 from ..contracts.banks import BANK_PANEL, EMPLOYERS
-from ..dashboard.analytics import FILTERS, comparisons, overview
+from ..dashboard.analytics import (
+    FILTERS,
+    analyze,
+    bank_recruitment,
+    comparisons,
+    overview,
+)
 from ..dashboard.banks import analyze_banks
 from ..storage.inbox import sync
 from ..storage.storage import (
@@ -137,10 +143,11 @@ def bank_panel(request: Request):
         raise Invalid("Seleccione un rango válido para el panel bancario.")
     if employer and employer not in EMPLOYERS:
         raise Invalid("Empleador bancario inválido.")
-    return JSONResponse(
-        analyze_banks(read_state(), start, end, employer),
-        headers={"Cache-Control": "no-store"},
-    )
+    state = read_state()
+    banks = analyze_banks(state, start, end, employer)
+    platform_rows = analyze(state, {"from": banks["from"], "to": banks["to"]})["rows"]
+    banks["recruitment"] = bank_recruitment(platform_rows, banks)
+    return JSONResponse(banks, headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/banks")

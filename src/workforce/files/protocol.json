@@ -17,13 +17,37 @@
     "employers": {
       "banorte": {"name": "Banorte", "portal": "https://empleos.banorte.com/"},
       "bbva": {"name": "BBVA México", "portal": "https://bbva.wd3.myworkdayjobs.com/BBVA"},
-      "santander": {"name": "Santander / Openbank", "portal": "https://santander.wd3.myworkdayjobs.com/SantanderCareers"}
+      "santander": {"name": "Santander / Openbank", "portal": "https://santander.wd3.myworkdayjobs.com/SantanderCareers"},
+      "banamex": {"name": "Banamex", "portal": "https://www.banamex.com/conocenos/bolsa-de-trabajo", "additional_hosts": ["jobs.citi.com"]},
+      "scotiabank": {"name": "Scotiabank", "portal": "https://www.scotiabank.com/careers/es/carreras/tecnologia.html"},
+      "hsbc": {"name": "HSBC México", "portal": "https://www.about.hsbc.com.mx/es-mx/careers"},
+      "inbursa": {"name": "Inbursa", "portal": null},
+      "banco_azteca": {"name": "Banco Azteca", "portal": null},
+      "banbajio": {"name": "BanBajío", "portal": "https://www.vacantes.banbajio.com/jobs"},
+      "afirme": {"name": "Banca Afirme", "portal": "https://empleos.afirme.com/"},
+      "mifel": {"name": "Banca Mifel", "portal": null},
+      "actinver": {"name": "Actinver", "portal": "https://portal.actinver.com/carreras-profesionales"},
+      "banco_base": {"name": "Banco BASE", "portal": "https://www.bancobase.com/site/trabaja-en-base"},
+      "compartamos": {"name": "Compartamos", "portal": null},
+      "banregio": {"name": "Banregio", "portal": "https://www.banregio.com/conoce-mas/vacantes.php"},
+      "hey_banco": {"name": "Hey Banco", "portal": "https://banco.hey.inc/mas-sobre-hey/compania/carreras"},
+      "bineo": {"name": "Bineo", "portal": null},
+      "nubank": {"name": "Nu México", "portal": "https://international.nubank.com.br/careers/"},
+      "uala": {"name": "Ualá", "portal": "https://www.ua.la/sumate"}
     },
     "extra_families": ["Software y QA", "Infraestructura y nube", "Ciberseguridad", "Redes y telecomunicaciones", "Soporte y sistemas", "TI sin clasificar"],
     "capture_fields": ["run_id", "date", "observed_at", "methodology_version", "coverage", "records"],
     "coverage_fields": ["employer", "status", "reason", "source_urls", "reported_count"],
     "record_fields": ["employer", "requisition_id", "title", "family", "location", "seniority", "status", "evidence_type", "url", "evidence", "first_published", "application_deadline"],
-    "evidence_types": ["actual", "retrospectiva"]
+    "evidence_types": ["actual", "retrospectiva"],
+    "coverage_scope": "Cada entrega incluye al menos un banco del catálogo y una fila por banco incluido. Los cortes principal y ampliado pueden entregarse por separado."
+  },
+  "recruitment": {
+    "field": "records[].recruitment",
+    "fields": ["channel", "evidence_url", "evidence"],
+    "channels": ["directa", "consultoria", "sin_verificar"],
+    "optional_fields": ["publisher_type", "bank_employer", "bank_requisition_id"],
+    "rules": "El campo es opcional en bolsas de trabajo. company identifica al anunciante. publisher_type igual a consultoria identifica a un anunciante documentado como consultora, aunque el canal quede sin verificar o sea directo. Clasifique el canal solo cuando la fuente sustente quién contrata o intermedia. Use bank_employer del catálogo solo cuando se identifique explícitamente al banco cliente o contratante, y bank_requisition_id solo cuando la fuente documente el mismo ID corporativo. Una referencia genérica a banca queda sin atribución."
   },
   "families": {
     "Ingeniería de Datos": [

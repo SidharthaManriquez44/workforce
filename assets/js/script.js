@@ -66,7 +66,11 @@ function renderTables() {
     if (!analysis) return;
     const query = $('search').value.toLowerCase();
     const status = $('status').value;
+    const channel = $('recruitmentChannel').value;
     const rows = analysis.rows.filter(record => (!status || record.status === status)
+        && (!channel || (channel === 'publisher'
+            ? record.recruitment?.publisher_type === 'consultoria' || record.recruitment?.channel === 'consultoria'
+            : (record.recruitment?.channel ?? 'sin_verificar') === channel))
         && [record.company, record.title, ...record.technologies].join(' ').toLowerCase().includes(query));
     $('fulltable').innerHTML = table(rows);
     $('previewtable').innerHTML = table(analysis.rows.slice(0, 5));
@@ -76,7 +80,15 @@ function renderTables() {
 function showDetail(key) {
     const r = analysis.rows.find(r => r.platform + ':' + r.platform_id === key);
     const fields = {
-        Empresa: r.company,
+        'Empresa anunciante': r.company,
+        'Anunciante consultoría': r.recruitment?.publisher_type === 'consultoria'
+            || r.recruitment?.channel === 'consultoria' ? 'Documentado' : 'Sin verificar',
+        'Canal de contratación': r.recruitment?.channel === 'consultoria' ? 'Consultoría'
+            : r.recruitment?.channel === 'directa' ? 'Directa' : 'Sin verificar',
+        'Banco documentado': r.recruitment?.bank_employer
+            ? analysis.bank_summary?.coverage.find(c => c.employer === r.recruitment.bank_employer)?.name : null,
+        'ID corporativo documentado': r.recruitment?.bank_requisition_id,
+        'Evidencia del canal': r.recruitment?.evidence,
         Puesto: r.title,
         Plataforma: r.platform,
         'ID del anuncio': r.platform_id,
@@ -103,6 +115,7 @@ function showDetail(key) {
     const links = [
         ['Fuente original', r.url, 'Abrir anuncio'],
         ['Fuente de evidencia', r.evidence_url, 'Consultar fuente'],
+        ['Fuente del canal', r.recruitment?.evidence_url, 'Consultar evidencia de contratación'],
         ['Postulación', r.application_url, 'Ver enlace de postulación']
     ];
     $('detailbody').innerHTML = Object.entries(fields).map(([name, value]) =>
@@ -194,7 +207,8 @@ function auditRow(source, name, detail) {
 
 function renderSourceCharts(data) {
     const banks = data.bank_summary;
-    const bankSources = banks?.coverage ?? [];
+    const bankSources = [...(banks?.coverage ?? [])].sort((a, b) =>
+        b.observed - a.observed || Number(Boolean(b.date)) - Number(Boolean(a.date)));
     sourceChart('platformchart', data.coverage.map(c => ({
         name: c.platform,
         count: observedWithCoverage(data.distribution.platform[c.platform], c.status === 'completa')
@@ -207,7 +221,7 @@ function renderSourceCharts(data) {
     $('bankLegend').hidden = !banks?.observed;
     const lastBankCapture = banks?.latest_capture_date ?? banks?.latest_date;
     $('bankChartNote').textContent = lastBankCapture
-        ? `${fmt(banks.observed)} requisiciones únicas en el periodo · último corte ${dateText(lastBankCapture)}`
+        ? `${fmt(banks.observed)} requisiciones únicas · ${fmt(bankSources.filter(c => c.date).length)} bancos con corte · último ${dateText(lastBankCapture)}`
         : 'Sin cortes bancarios en el periodo.';
     $('coverage').innerHTML = data.coverage.map(c => auditRow(c, c.platform, searchReconciliation(c))).join('');
     $('bankOverviewCoverage').innerHTML = bankSources.map(c => auditRow(c, c.name,
@@ -291,13 +305,23 @@ async function refreshBanks() {
             <td><b>${esc(c.name)}</b></td><td>${esc(c.date)}</td>
             <td><span class="tag ${c.status === 'completa' ? '' : 'amber'}">${esc(labels[c.status])}</span>
                 <small>${esc(c.reason)} · ${bankLink(c.source_urls[0], 'Portal oficial')}</small></td>
-            <td>${c.date ? fmt(c.observed) : 'N/D'}</td><td>${fmt(c.verified_open)}</td></tr>`).join('');
+            <td>${fmt(observedWithCoverage(c.observed, c.status === 'completa'))}</td><td>${fmt(c.verified_open)}</td></tr>`).join('');
+        const channels = data.recruitment;
+        $('bankRecruitmentNote').textContent = channels
+            ? `${fmt(channels.consultancies_without_bank)} oportunidades vía consultoría sin banco identificado en las bolsas de trabajo del periodo.`
+            : '';
+        $('bankRecruitment').innerHTML = (channels?.banks ?? []).map(bank => `<tr>
+            <td><b>${esc(bank.name)}</b></td><td>${fmt(bank.portal)}</td>
+            <td>${fmt(bank.consultancies)}</td><td>${fmt(bank.both)}</td></tr>`).join('')
+            || '<tr><td colspan="4" class="empty">Sin evidencia de canales para este rango.</td></tr>';
         renderBankRows();
     } catch (error) {
         if (current !== bankRequestId) return;
         bankAnalysis = null;
         $('bankCoverage').innerHTML = '';
         $('bankRows').innerHTML = '';
+        $('bankRecruitment').innerHTML = '';
+        $('bankRecruitmentNote').textContent = '';
         status.textContent = error.message;
         status.classList.add('error');
     }
@@ -396,7 +420,10 @@ $('export').onclick = () => {
     const rows = analysis.rows;
     if (!rows.length) return download([], 'vacantes-filtradas.json');
     const fields = Object.keys(rows[0]);
-    const cell = x => '"' + String(Array.isArray(x) ? x.join(' | ') : x ?? '').replace(/^([=+@-])/, '\t$1').replaceAll('"', '""') + '"';
+    const cell = x => {
+        const value = Array.isArray(x) ? x.join(' | ') : x && typeof x === 'object' ? JSON.stringify(x) : x ?? '';
+        return '"' + String(value).replace(/^([=+@-])/, '\t$1').replaceAll('"', '""') + '"';
+    };
     download('\ufeff' + [fields.map(cell).join(','), ...rows.map(r => fields.map(k => cell(r[k])).join(','))].join('\r\n'), 'vacantes-filtradas.csv', 'text/csv;charset=utf-8')
 };
 $('rawexport').onclick = async () => {
@@ -464,6 +491,7 @@ $('refresh').onclick = refresh;
 ['platform', 'family', 'market', 'seniority', 'modality', 'from', 'to'].forEach(id => $(id).onchange = refresh);
 $('search').oninput = renderTables;
 $('status').onchange = renderTables;
+$('recruitmentChannel').onchange = renderTables;
 
 function sim() {
     const a = Number($('previous').value), b = Number($('current').value), d = Number($('days').value),

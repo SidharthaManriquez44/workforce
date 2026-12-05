@@ -23,7 +23,7 @@ def analyze_banks(state, start=None, end=None, employer=None):
             run["run_id"],
         ),
     )
-    first_seen, latest, audits = {}, {}, {}
+    first_seen, latest, audits, pending_audits = {}, {}, {}, {}
     daily_records, daily_audits = {}, defaultdict(dict)
     cuts = 0
     for run in ordered:
@@ -32,12 +32,16 @@ def analyze_banks(state, start=None, end=None, employer=None):
             break
         in_range = start <= captured
         measured = False
-        if in_range:
-            daily_records.setdefault(captured, set())
         for audit in run["coverage"]:
             bank = audit["employer"]
-            if in_range and bank in employers and audit["status"] != "pendiente":
-                audits[bank] = dict(audit, date=captured, run_id=run["run_id"])
+            if not in_range or bank not in employers:
+                continue
+            daily_records.setdefault(captured, set())
+            dated_audit = dict(audit, date=captured, run_id=run["run_id"])
+            if audit["status"] == "pendiente":
+                pending_audits[bank] = dated_audit
+            else:
+                audits[bank] = dated_audit
                 daily_audits[captured][bank] = audit
                 measured = True
         cuts += measured
@@ -57,16 +61,17 @@ def analyze_banks(state, start=None, end=None, employer=None):
     coverage = []
     for key in employers:
         bank = EMPLOYERS[key]
-        audit = audits.get(
-            key,
-            {
+        audit = (
+            audits.get(key)
+            or pending_audits.get(key)
+            or {
                 "employer": key,
                 "status": "pendiente",
                 "date": None,
                 "reported_count": None,
-                "source_urls": [bank["portal"]],
+                "source_urls": [bank["portal"]] if bank["portal"] else [],
                 "reason": "Sin corte registrado para el rango.",
-            },
+            }
         )
         bank_rows = [row for row in rows if row["employer"] == key]
         current_cut = [
@@ -114,7 +119,7 @@ def analyze_banks(state, start=None, end=None, employer=None):
         "rows": rows,
         "observed": len(rows),
         "retrospective": sum(row["evidence_type"] == "retrospectiva" for row in rows),
-        "latest_date": max((c["date"] for c in coverage if c["date"]), default=None),
+        "latest_date": max((audit["date"] for audit in audits.values()), default=None),
         "latest_capture_date": max(daily_records, default=None),
         "daily": daily,
     }

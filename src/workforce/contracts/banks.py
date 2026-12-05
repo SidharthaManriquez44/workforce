@@ -25,9 +25,11 @@ FAMILIES = set(PROTOCOL["families"]) | set(BANK_PANEL["extra_families"])
 
 
 def official_url(employer, address):
-    return url(address) and (
-        urlsplit(address).hostname == urlsplit(EMPLOYERS[employer]["portal"]).hostname
-    )
+    bank = EMPLOYERS[employer]
+    hosts = set(bank.get("additional_hosts", []))
+    if bank["portal"]:
+        hosts.add(urlsplit(bank["portal"]).hostname)
+    return url(address) and urlsplit(address).hostname in hosts
 
 
 def bank_identity(record):
@@ -55,7 +57,10 @@ def validate_bank_run(run):
         run["methodology_version"] == PROTOCOL["version"],
         "Protocolo bancario inválido.",
     )
-    require(isinstance(run["coverage"], list), "coverage debe ser una lista.")
+    require(
+        isinstance(run["coverage"], list) and bool(run["coverage"]),
+        "Registre la cobertura de al menos un banco.",
+    )
     require(isinstance(run["records"], list), "records debe ser una lista.")
 
     coverage = {}
@@ -63,11 +68,10 @@ def validate_bank_run(run):
         fields(source, BANK_PANEL["coverage_fields"], "Cobertura bancaria")
         employer = source["employer"]
         require(
-            isinstance(employer, str)
-            and employer in EMPLOYERS
-            and employer not in coverage,
-            "Empleador bancario desconocido o repetido.",
+            isinstance(employer, str) and employer in EMPLOYERS,
+            f"Empleador bancario desconocido: {employer}.",
         )
+        require(employer not in coverage, f"Empleador bancario repetido: {employer}.")
         status = source["status"]
         require(
             status in ("completa", "parcial", "bloqueada", "pendiente"),
@@ -96,10 +100,6 @@ def validate_bank_run(run):
                 "La cobertura completa requiere total, páginas y alcance auditado.",
             )
         coverage[employer] = status
-    require(
-        set(coverage) == set(EMPLOYERS), "Registre cobertura para cada banco del panel."
-    )
-
     seen = set()
     for record in run["records"]:
         fields(record, BANK_PANEL["record_fields"], "Requisición bancaria")

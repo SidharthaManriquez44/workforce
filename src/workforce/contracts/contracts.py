@@ -318,6 +318,30 @@ def validate_record(record, captured):
             nonempty(record["canonical_id"]) and nonempty(record["dedup_evidence"]),
             "Un grupo compartido exige evidencia de identidad entre plataformas.",
         )
+    recruitment = record.get("recruitment")
+    if recruitment is not None:
+        fields(recruitment, PROTOCOL["recruitment"]["fields"], "Canal de contratación")
+        require(
+            recruitment["channel"] in PROTOCOL["recruitment"]["channels"]
+            and url(recruitment["evidence_url"])
+            and nonempty(recruitment["evidence"]),
+            "El canal de contratación requiere una fuente y evidencia explícita.",
+        )
+        require(
+            recruitment.get("publisher_type") in (None, "consultoria"),
+            "Tipo de anunciante inválido.",
+        )
+        bank = recruitment.get("bank_employer")
+        require(
+            bank is None
+            or (isinstance(bank, str) and bank in PROTOCOL["bank_panel"]["employers"]),
+            "Banco atribuido no incluido en el panel.",
+        )
+        ats = recruitment.get("bank_requisition_id")
+        require(
+            ats is None or (bank and nonempty(ats) and IDENTIFIER.fullmatch(ats)),
+            "El ID corporativo requiere identificar el banco cliente o contratante.",
+        )
 
 
 def validate_historical(source):

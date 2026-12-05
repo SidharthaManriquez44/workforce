@@ -48,7 +48,7 @@ en `runs`. Si el arranque falla, consulte `docker compose logs --tail=100 dashbo
 | Tarea | Hora de Ciudad de México | Periodo |
 |---|---|---|
 | Capturar vacantes de plataformas | Alrededor de las 18:00 | Diario del 25 de noviembre al 20 de diciembre |
-| Corte inicial de vacantes bancarias | Alrededor de las 08:00 | Diario, con línea base documental desde el 20 de noviembre |
+| Corte vacantes bancarias | Alrededor de las 08:00 | Diario, con línea base documental desde el 20 de noviembre |
 | Consolidar cortes de vacantes | Alrededor de las 21:00 | 1, 8, 15 y 20 de diciembre |
 
 La tarea diaria produce un JSON con `run_id`, `date`, `observed_at`,
@@ -85,9 +85,11 @@ la evidencia de la entrega original y use un nuevo identificador para el conteni
 
 ## Portales bancarios
 
-La vista **Vacantes bancarias** consulta aportaciones de Banorte, BBVA México y
-Santander/Openbank. Para incorporarlas, inicie la imagen actual del dashboard. El proceso
-lee las entregas `bank` de `data/bank_inbox` y escribe el acuse en `data/receipts`.
+La vista **Vacantes bancarias** consulta el panel de empleadores de `protocol.json`,
+incluidas las tres instituciones originales y las del corte ampliado del 4 de diciembre.
+Los dos archivos del mismo día se pueden incorporar por separado, con un `run_id`
+por archivo y una fila de cobertura por cada entidad incluida. El proceso lee las
+entregas `bank` de `data/bank_inbox` y escribe el acuse en `data/receipts`.
 La vista también permite importar el JSON desde el panel cuando la tarea se ejecuta en
 un entorno sin acceso a la computadora local. El esquema de entrada está en `bank_panel`
 dentro de `protocol.json`.
@@ -95,6 +97,15 @@ dentro de `protocol.json`.
 El panel bancario cuenta IDs ATS distintos por empleador y muestra la cobertura del último
 corte, el estado documentado y la evidencia retrospectiva. Los indicadores de plataformas
 siguen basados en IDs de anuncios. El cierre semanal incluye métricas para ambos orígenes.
+
+En **Registro de vacantes**, el filtro **Contratación** permite distinguir los anuncios
+de consultoras de las vacantes con intermediación documentada. El campo opcional
+`recruitment` de una observación conserva el canal y su evidencia. Incluya el banco
+cliente y el ID corporativo cuando estén identificados explícitamente en la fuente.
+**Canales documentados por banco** compara los IDs del portal con las oportunidades
+atribuidas a consultorías y señala las coincidencias verificables por ID. La vista
+muestra también las oportunidades sin banco identificado. La exclusividad queda
+pendiente de evidencia de la política de contratación y de cobertura suficiente.
 
 ## Medición y simulación
 
