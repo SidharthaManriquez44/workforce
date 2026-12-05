@@ -1,11 +1,13 @@
 from copy import deepcopy
+from json import dumps, loads
 
 import pytest
 
 from src.workforce.contracts import PROTOCOL, Invalid
 from src.workforce.contracts.banks import EMPLOYERS, validate_bank_run
-from src.workforce.dashboard.analytics import overview, weekly_report
+from src.workforce.dashboard.analytics import bank_recruitment, overview, weekly_report
 from src.workforce.dashboard.banks import analyze_banks
+from src.workforce.storage import inbox
 
 
 def requisition(bank="banorte", identifier="ATS123", status="no_verificable", **extras):
@@ -28,7 +30,9 @@ def requisition(bank="banorte", identifier="ATS123", status="no_verificable", **
     )
 
 
-def bank_capture(day, records, *, untouched=False):
+def bank_capture(
+    day, records, *, untouched=False, employers=("banorte", "bbva", "santander")
+):
     return {
         "run_id": f"bancos-{day}",
         "date": day,
@@ -40,10 +44,10 @@ def bank_capture(day, records, *, untouched=False):
                 "employer": employer,
                 "status": "pendiente" if untouched else "parcial",
                 "reason": "Consulta de fichas.",
-                "source_urls": [bank["portal"]],
+                "source_urls": [EMPLOYERS[employer]["portal"]],
                 "reported_count": None,
             }
-            for employer, bank in EMPLOYERS.items()
+            for employer in employers
         ],
     }
 
@@ -112,6 +116,86 @@ def test_banks_validate_sources_duplicate_ids_and_retrospective_status():
     )
     with pytest.raises(Invalid, match="comprobación directa"):
         validate_bank_run(history)
+
+
+def test_expanded_bank_capture_coexists_with_original_panel():
+    legacy = validate_bank_run(bank_capture("2026-11-25", [requisition()]))
+    expanded = bank_capture(
+        "2026-11-25", [requisition("nubank")], employers=("nubank", "inbursa")
+    )
+    expanded["run_id"] += "-ampliado"
+    expanded["coverage"][1].update(status="pendiente", source_urls=[])
+    validate_bank_run(expanded)
+    output = analyze_banks({"bank_runs": [legacy, expanded]}, end="2026-11-25")
+    assert output["observed"] == 2
+    audit = next(c for c in output["coverage"] if c["employer"] == "inbursa")
+    assert (audit["status"], audit["date"], audit["source_urls"]) == (
+        "pendiente",
+        "2026-11-25",
+        [],
+    )
+    expanded["coverage"].append(dict(expanded["coverage"][0]))
+    with pytest.raises(Invalid, match="repetido: nubank"):
+        validate_bank_run(expanded)
+
+
+def test_consultancies_overlap_only_with_an_explicit_bank_and_matching_ats():
+    banks = analyze_banks(
+        {"bank_runs": [bank_capture("2026-11-25", [requisition()])]}, end="2026-11-25"
+    )
+    common = dict(platform="OCC", market="México", canonical_id=None)
+    rows = [
+        dict(
+            common,
+            platform_id=str(i),
+            recruitment={"channel": "consultoria", **evidence},
+        )
+        for i, evidence in enumerate(
+            [
+                {"bank_employer": "banorte", "bank_requisition_id": "ats123"},
+                {"bank_employer": "banorte", "bank_requisition_id": "ATS123"},
+                {"bank_employer": "banorte"},
+                {"bank_employer": "bbva", "bank_requisition_id": "ATS123"},
+                {},
+            ]
+        )
+    ]
+    rows[0]["canonical_id"] = "vacante-confirmada"
+    rows.append(
+        dict(
+            rows[0],
+            platform="LinkedIn",
+            recruitment={"channel": "consultoria", "bank_employer": "banorte"},
+        )
+    )
+    summary = bank_recruitment(rows, banks)
+    assert summary["consultancies_without_bank"] == 1
+    bank, other, *_ = summary["banks"]
+    assert (bank["portal"], bank["consultancies"], bank["both"]) == (1, 2, 1)
+    assert (other["portal"], other["consultancies"], other["both"]) == (None, 1, 0)
+
+
+def test_inbox_retries_bank_delivery_rejected_by_previous_version(
+    tmp_path, monkeypatch
+):
+    target = tmp_path / "bank_inbox" / "bank-ampliado.json"
+    target.parent.mkdir()
+    run = bank_capture("2026-11-25", [requisition("nubank")], employers=("nubank",))
+    target.write_text(dumps(dict(run, kind="bank")))
+    receipt = tmp_path / "receipts" / target.name
+    receipt.parent.mkdir()
+    receipt.write_text(
+        dumps({"status": "rechazado", "error": "Empleador desconocido."})
+    )
+    monkeypatch.setenv("WORKFORCE_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(
+        inbox,
+        "save_bank_run",
+        lambda document: {"bank_run_id": validate_bank_run(document)["run_id"]},
+    )
+    assert inbox.sync() == [receipt.name]
+    assert loads(receipt.read_text())["status"] == "guardado"
+    assert not inbox.sync()
 
 
 def test_weekly_cuts_include_banks_in_the_same_date_range():
