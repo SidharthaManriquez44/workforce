@@ -185,7 +185,7 @@ function renderCategoryInventories(inventories) {
     }).join('');
 }
 
-function sourceChart(id, rows) {
+function sourceChart(id, rows, emptyMessage = 'Sin fuentes para el periodo.') {
     const maximum = Math.max(1, ...rows.map(row => row.count ?? 0));
     $(id).innerHTML = rows.length ? `<ul>${rows.map(({name, count, retrospective = 0}) => {
         const observed = ((count ?? 0) - retrospective) / maximum * 100;
@@ -196,7 +196,7 @@ function sourceChart(id, rows) {
                 <span class="source-fill" style="width:${observed}%"></span>
                 <span class="source-fill retrospective" style="width:${archive}%"></span>
             </span><strong>${fmt(count)}</strong></li>`;
-    }).join('')}</ul>` : '<div class="empty">Sin fuentes para el periodo.</div>';
+    }).join('')}</ul>` : `<div class="empty">${esc(emptyMessage)}</div>`;
 }
 
 function auditRow(source, name, detail) {
@@ -235,9 +235,12 @@ function renderObservationHistory(data) {
     $('historySeriesNote').textContent = showBanks
         ? 'IDs ATS por fecha de captura, incluidas revalidaciones y evidencia retrospectiva'
         : 'Anuncios de bolsas de trabajo por fecha de captura, con sus revalidaciones';
-    chart('serieschart', data.series.map(day => [
-        shortDay(day.date), showBanks ? bankDays.get(day.date) : day.observed
-    ]), showBanks ? 'Requisiciones diarias por fecha de captura' : 'Anuncios diarios por fecha de captura');
+    const scrollTop = $('serieschart').scrollTop;
+    sourceChart('serieschart', data.series.map(day => ({
+        name: shortDay(day.date),
+        count: showBanks ? bankDays.get(day.date) : day.observed
+    })), 'Sin datos en el periodo.');
+    $('serieschart').scrollTop = scrollTop;
 }
 
 function render(data) {

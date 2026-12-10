@@ -138,14 +138,15 @@
                 </article>
                 <article class="card">
                     <div class="sectionhead">
-                        <div><h2>Historial diario de observaciones</h2>
+                        <div><h2 id="historySeriesTitle">Historial diario de observaciones</h2>
                             <p id="historySeriesNote">Anuncios de bolsas de trabajo por fecha de captura, con sus revalidaciones</p></div>
                         <select id="historySource" aria-label="Fuente del historial diario">
                             <option value="platforms">Bolsas de trabajo</option>
                             <option value="banks">Portales bancarios</option>
                         </select>
                         </div>
-                    <div id="serieschart" class="chart"></div>
+                    <div id="serieschart" class="source-chart observation-history" role="region"
+                         aria-labelledby="historySeriesTitle" tabindex="0"></div>
                 </article>
             </div>
             <details class="card history-summary overview-detail">
