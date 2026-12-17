@@ -27,7 +27,7 @@ const titles = {
     records: 'Registro y evidencia de vacantes',
     banks: 'Vacantes tecnológicas en bancos de México',
     weekly: 'Cortes semanales de seguimiento',
-    history: 'Comparativa histórica · 2025 / 2026',
+    history: 'Historial de observaciones propias',
     simulator: 'Simulador de publicaciones',
     method: 'Metodología y calidad del dato'
 };
@@ -106,6 +106,8 @@ function showDetail(key) {
         Modalidad: r.modality,
         Tecnologías: r.technologies.join(', ') || 'No informadas',
         Estado: labels[r.status],
+        'Motivo de vigencia pendiente': r.verification_reason,
+        'Intento directo': r.verification_attempted == null ? null : r.verification_attempted ? 'Sí' : 'No',
         Evento: r.event,
         Evidencia: r.evidence,
         'Caché de fuente': r.source_cached_at,
@@ -132,7 +134,7 @@ $('closeDetail').onclick = () => $('detail').close();
 const fmt = (value, digits = 0) => value == null ? 'N/D' : value.toLocaleString('es-MX', {
     maximumFractionDigits: digits, minimumFractionDigits: digits
 });
-const shortDay = value => value.slice(8) + '/' + value.slice(5, 7);
+const shortDay = value => value.slice(8) + '/' + value.slice(5, 7) + '/' + value.slice(2, 4);
 const cutDate = new Intl.DateTimeFormat('es-MX', {dateStyle: 'medium', timeZone: 'UTC'});
 const dateText = value => cutDate.format(new Date(value + 'T00:00:00Z'));
 const observedWithCoverage = (count, complete) => count || (complete ? 0 : null);
@@ -185,17 +187,17 @@ function renderCategoryInventories(inventories) {
     }).join('');
 }
 
-function sourceChart(id, rows, emptyMessage = 'Sin fuentes para el periodo.') {
-    const maximum = Math.max(1, ...rows.map(row => row.count ?? 0));
+function sourceChart(id, rows, emptyMessage = 'Sin fuentes para el periodo.', digits = 0, scale = null) {
+    const maximum = scale ?? Math.max(1, ...rows.map(row => row.count ?? 0));
     $(id).innerHTML = rows.length ? `<ul>${rows.map(({name, count, retrospective = 0}) => {
         const observed = ((count ?? 0) - retrospective) / maximum * 100;
         const archive = retrospective / maximum * 100;
         const title = retrospective ? ` · ${fmt(retrospective)} con evidencia retrospectiva` : '';
-        return `<li title="${esc(name)} · ${fmt(count)}${title}">
+        return `<li title="${esc(name)} · ${fmt(count, digits)}${title}">
             <span>${esc(name)}</span><span class="source-track" aria-hidden="true">
                 <span class="source-fill" style="width:${observed}%"></span>
                 <span class="source-fill retrospective" style="width:${archive}%"></span>
-            </span><strong>${fmt(count)}</strong></li>`;
+            </span><strong>${fmt(count, digits)}</strong></li>`;
     }).join('')}</ul>` : `<div class="empty">${esc(emptyMessage)}</div>`;
 }
 
@@ -236,11 +238,38 @@ function renderObservationHistory(data) {
         ? 'IDs ATS por fecha de captura, incluidas revalidaciones y evidencia retrospectiva'
         : 'Anuncios de bolsas de trabajo por fecha de captura, con sus revalidaciones';
     const scrollTop = $('serieschart').scrollTop;
-    sourceChart('serieschart', data.series.map(day => ({
+    sourceChart('serieschart', data.series.slice().reverse().map(day => ({
         name: shortDay(day.date),
         count: showBanks ? bankDays.get(day.date) : day.observed
     })), 'Sin datos en el periodo.');
     $('serieschart').scrollTop = scrollTop;
+}
+
+function renderEvidenceNotes({metrics, series}) {
+    const last = series.find(day => day.date === metrics.last_day);
+    const previous = series.filter(day => day.active > 0).pop();
+    let active = 'Sin captura en el periodo';
+    if (last) {
+        active = shortDay(last.date) + ' · ';
+        if (metrics.active != null) {
+            active += 'Subconjunto verificado';
+        } else if (last.observed) {
+            active += fmt(last.observed) + ' sin vigencia verificada';
+        } else {
+            active += 'Sin registros elegibles para verificar';
+        }
+    }
+    if (metrics.active == null && previous) {
+        active += ' · Última verificación con activas el ' + shortDay(previous.date) + ' (' + fmt(previous.active) + ')';
+    }
+    $('activeNote').textContent = active;
+    let publication = metrics.new == null
+        ? 'Sin publicaciones nuevas confirmadas para México en el periodo'
+        : 'Fecha original documentada en el periodo';
+    if (last?.first_seen != null) {
+        publication += ' · ' + fmt(last.first_seen) + ' IDs vistos por primera vez el ' + shortDay(last.date);
+    }
+    $('newNote').textContent = publication;
 }
 
 function render(data) {
@@ -248,6 +277,7 @@ function render(data) {
     $('mobserved').textContent = fmt(observedWithCoverage(m.observed, m.coverage_complete === m.coverage_total));
     $('mactive').textContent = fmt(m.active);
     $('mnew').textContent = fmt(m.new);
+    renderEvidenceNotes(data);
     $('mcoverage').textContent = m.coverage_complete + ' / ' + m.coverage_total;
     renderSourceCharts(data);
     $('dedupnote').textContent = m.dedup_pending + ' anuncios sin vínculo entre plataformas · '
@@ -261,8 +291,9 @@ function render(data) {
             ? 'Pendiente' : w.daily_mean === null ? 'Cobertura o fechas insuficientes' : 'Periodo observado'}</span></td></tr>`).join('');
     chart('familychart', Object.entries(data.distribution.family), 'Anuncios por especialidad');
     renderObservationHistory(data);
-    chart('weeklycoverage', data.weekly.map(w => [periodLabel(w), w.coverage_pct]), 'Cobertura semanal (%)', 1, 100);
-    chart('weeklymean', data.weekly.map(w => [periodLabel(w), w.daily_mean]), 'Publicaciones por día', 2);
+    const weeks = data.weekly.slice().reverse();
+    sourceChart('weeklycoverage', weeks.map(w => ({name: periodLabel(w), count: w.coverage_pct})), 'Sin cortes.', 1, 100);
+    sourceChart('weeklymean', weeks.map(w => ({name: periodLabel(w), count: w.daily_mean})), 'Sin cortes.', 2);
     renderTables();
 }
 
@@ -331,27 +362,13 @@ async function refreshBanks() {
 }
 
 function renderHistory(data) {
-    $('historyrows').innerHTML = data.historical.length ? data.historical.map(h =>
-        `<tr><td><a href="${esc(h.source_url)}" target="_blank" rel="noopener">${esc(h.source_title)}</a>
-         <small>${esc(h.platform)} · consultado ${esc(h.retrieved_at)}</small></td>
-         <td>${esc(h.period_start)} / ${esc(h.period_end)}</td>
-         <td>${esc(h.geography)}<small>${esc(h.family)} · ${esc(h.coverage)}</small></td>
-         <td>${esc(h.metric)}</td><td>${fmt(h.value, Number.isInteger(h.value) ? 0 : 2)} ${esc(h.unit)}</td>
-         <td><span class="tag amber">${esc(h.comparability)}</span><small>${esc(h.limitation)}</small></td></tr>`
-    ).join('') : '<tr><td colspan="6" class="empty">Sin fuentes históricas documentadas.</td></tr>';
-    $('histcompare').innerHTML = data.comparisons.length ? data.comparisons.map(c =>
-        `<p class="history-summary"><b>${esc(c.platform)} · ${esc(c.family)}</b><br>${esc(c.market)} ·
-         ${periodLabel(c)} · ${c.valid_days} días por año<br>
-         2025: ${fmt(c.previous, 2)} · 2026: ${fmt(c.current, 2)} publicaciones/día.
-         Variación: ${c.change_pct == null ? 'N/D' : fmt(c.change_pct, 1) + ' %'}.
-         <a href="${esc(c.source_url)}" target="_blank" rel="noopener">Ver fuente</a></p>`
-    ).join('') : 'N/D · Pendiente de una base equivalente y cobertura válida en ambos años.';
-    chart('comparisonchart', data.comparisons.flatMap(c => [
-        [c.platform + ' · ' + shortDay(c.start) + ' · 2025', c.previous],
-        [c.platform + ' · ' + shortDay(c.start) + ' · 2026', c.current]
-    ]), 'Promedio diario en periodos equivalentes', 2);
-    chart('activehistory', data.series.map(d => [shortDay(d.date), d.active]), 'Vacantes activas verificadas por día');
-    chart('newhistory', data.series.map(d => [shortDay(d.date), d.documented_new]), 'Publicaciones nuevas por fecha original');
+    const days = data.series.slice().reverse();
+    for (const [id, field] of Object.entries({
+        firsthistory: 'first_seen', unverifiedhistory: 'unverified',
+        activehistory: 'active', newhistory: 'documented_new'
+    })) {
+        sourceChart(id, days.map(day => ({name: shortDay(day.date), count: day[field]})), 'Sin capturas.');
+    }
     $('reviews').className = data.reviews.length ? '' : 'empty';
     $('reviews').innerHTML = data.reviews.length ? data.reviews.map(r =>
         `<div class="review"><b>${esc(r.period_start)} — ${esc(r.period_end)}</b>
@@ -376,6 +393,7 @@ function renderHistory(data) {
 }
 
 async function refresh() {
+    updateCalendar();
     const current = ++requestId;
     try {
         $('refresh').disabled = true;
@@ -489,18 +507,45 @@ $('openBankPanel').onclick = () => {
     if (!staticPreview) refreshBanks();
 });
 $('bankSearch').oninput = renderBankRows;
-$('importHist').onclick = event => upload('histfile', '/api/historical', 'histstatus', event.currentTarget);
 $('refresh').onclick = refresh;
 ['platform', 'family', 'market', 'seniority', 'modality', 'from', 'to'].forEach(id => $(id).onchange = refresh);
 $('search').oninput = renderTables;
 $('status').onchange = renderTables;
 $('recruitmentChannel').onchange = renderTables;
 
+const mexicoDate = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit'
+});
+const horizon = $('simEnd').max;
+function updateCalendar() {
+    const localToday = mexicoDate.format(new Date());
+    const today = localToday > horizon ? horizon : localToday;
+    for (const id of ['from', 'to', 'bankFrom', 'bankTo']) {
+        const field = $(id);
+        if ((id === 'to' || id === 'bankTo') && field.value === field.max) field.value = today;
+        field.max = today;
+    }
+    return today;
+}
+const today = updateCalendar();
+$('to').value = $('bankTo').value = $('simStart').value = today;
+const dayMs = 86400000;
+const monthEnd = new Date(Date.parse(today) + 29 * dayMs).toISOString().slice(0, 10);
+$('simEnd').value = monthEnd > horizon ? horizon : monthEnd;
+$('until2030').onclick = () => {
+    $('simEnd').value = horizon;
+    sim();
+};
+
 function sim() {
-    const a = Number($('previous').value), b = Number($('current').value), d = Number($('days').value),
-            valid = $('previous').value !== '' && $('current').value !== ''
-            && Number.isFinite(a) && Number.isFinite(b) && a >= 0 && b >= 0;
-    $('dayslabel').textContent = d + ' días';
+    const start = $('simStart').value, end = $('simEnd').value;
+    const d = (Date.parse(end) - Date.parse(start)) / dayMs + 1;
+    const inRange = start >= $('simStart').min && end <= horizon && d > 0;
+    const a = Number($('previous').value), b = Number($('current').value);
+    const valid = inRange && $('previous').value !== '' && $('current').value !== ''
+        && Number.isFinite(a) && Number.isFinite(b) && a >= 0 && b >= 0;
+    $('dayslabel').textContent = inRange ? fmt(d) + (d === 1 ? ' día' : ' días')
+        : 'Revise las fechas del escenario';
     $('variation').textContent = valid && a > 0 ? ((b / a - 1) * 100).toLocaleString('es-MX', {
         minimumFractionDigits: 1,
         maximumFractionDigits: 1
@@ -508,11 +553,12 @@ function sim() {
     $('simprevious').textContent = valid ? (a * d).toLocaleString('es-MX') : 'N/D';
     $('simcurrent').textContent = valid ? (b * d).toLocaleString('es-MX') : 'N/D';
     $('simirr').textContent = valid && a > 0 ? (b / a).toFixed(2) : 'N/D';
+    if (!inRange) return $('dayslabel').textContent;
     if (!valid) return 'Indique los dos promedios diarios para generar un escenario.';
-    return 'Escenario hipotético: anterior ' + a + '/día, actual ' + b + '/día, ' + d + ' días. Variación ' + $('variation').textContent + '. Publicaciones proyectadas ' + $('simprevious').textContent + ' frente a ' + $('simcurrent').textContent + '. No representa una medición histórica.';
+    return 'Escenario hipotético del ' + start + ' al ' + end + '. Tasa anterior ' + a + '/día, actual ' + b + '/día, ' + d + ' días. Variación ' + $('variation').textContent + '. Publicaciones proyectadas ' + $('simprevious').textContent + ' frente a ' + $('simcurrent').textContent + '. No representa una medición histórica.';
 }
 
-['previous', 'current', 'days'].forEach(id => $(id).oninput = sim);
+['previous', 'current', 'simStart', 'simEnd'].forEach(id => $(id).oninput = sim);
 $('copy').onclick = async () => {
     try {
         await navigator.clipboard.writeText(sim());
@@ -558,7 +604,7 @@ if (staticPreview) {
         link,
         ' en el puerto configurado en WORKFORCE_PORT (8000 por defecto).'
     );
-    ['refresh', 'export', 'importRun', 'importHist', 'importBank', 'rawexport'].forEach(id => {
+    ['refresh', 'export', 'importRun', 'importBank', 'rawexport'].forEach(id => {
         $(id).disabled = true;
     });
 } else {

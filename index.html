@@ -20,23 +20,23 @@
         <button class="nav" data-view="records"><span>▤</span>Registro de vacantes</button>
         <button class="nav" data-view="banks"><span>▥</span>Vacantes bancarias</button>
         <button class="nav" data-view="weekly"><span>▥</span>Cortes semanales</button>
-        <button class="nav" data-view="history"><span>↔</span>Comparativa histórica</button>
+        <button class="nav" data-view="history"><span>↔</span>Historial propio</button>
         <button class="nav" data-view="simulator"><span>◷</span>Simulador</button>
         <button class="nav" data-view="method"><span>⌘</span>Metodología</button>
     </nav>
     <div class="sidefoot">
         <div class="private">◈ &nbsp; Seguimiento de vacantes</div>
-        <br>Datos y Analítica · México<br>Estudio prospectivo 2026<br><br>Por
+        <br>Datos y Analítica · México<br>Observatorio 2026–2030<br><br>Por
         Sidhartha Manríquez
     </div>
 </aside>
 <main class="main">
     <header class="topbar">
         <div class="crumb">Investigación &nbsp; / &nbsp; <b>Mercado laboral en México</b></div>
-        <div class="topright"><span class="hide">25 NOV — 20 DIC 2026</span><span class="avatar">SM</span></div>
+        <div class="topright"><span class="hide">OBSERVATORIO · 2026–2030</span><span class="avatar">SM</span></div>
     </header>
     <div class="body">
-        <div class="eyebrow">PANEL DE SEGUIMIENTO · 2026</div>
+        <div class="eyebrow">PANEL DE SEGUIMIENTO</div>
         <div class="heading">
             <div><h1 id="pagetitle" tabindex="-1">Mercado laboral tecnológico</h1>
                 <p class="subtitle">Seguimiento de bolsas de trabajo y portales de contratación bancaria en México.</p></div>
@@ -46,7 +46,7 @@
             </div>
         </div>
         <div class="period">
-            <div>▣ &nbsp; <b>25 de noviembre — 20 de diciembre de 2026</b> &nbsp; <span class="tag gray">26 días · 4 cortes</span>
+            <div>▣ &nbsp; <b>Seguimiento hasta diciembre de 2030</b> &nbsp; <span class="tag gray">México</span>
             </div>
             <div id="lastupdate" class="statusline">Consultando la base</div>
         </div>
@@ -78,8 +78,8 @@
             <option>Híbrido</option>
             <option>Presencial</option>
             <option>No informado</option>
-        </select></label><label>Desde<input type="date" id="from" value="2026-11-25" min="2026-11-25" max="2026-12-20"></label><label>Hasta<input
-                type="date" id="to" value="2026-12-20" min="2026-11-25" max="2026-12-20"></label></div>
+        </select></label><label>Desde<input type="date" id="from" value="2026-11-25" min="2026-11-25" max="2030-12-31"></label><label>Hasta<input
+                type="date" id="to"  min="2026-11-25" max="2030-12-31"></label></div>
         <div class="loader" id="loading" role="status">Consultando PostgreSQL…</div>
         <section class="view active" id="overview">
             <div class="cards">
@@ -91,12 +91,12 @@
                 <article class="card metric">
                     <div class="label">Activas verificadas <span>◉</span></div>
                     <div class="value" id="mactive">N/D</div>
-                    <div class="caption">Última fecha capturada · subconjunto</div>
+                    <div class="caption" id="activeNote">Última fecha capturada · subconjunto</div>
                 </article>
                 <article class="card metric">
                     <div class="label">Publicaciones nuevas <span>＋</span></div>
                     <div class="value" id="mnew">N/D</div>
-                    <div class="caption">Fecha original documentada</div>
+                    <div class="caption" id="newNote">Fecha original documentada</div>
                 </article>
                 <article class="card metric">
                     <div class="label">Cobertura completa <span>◈</span></div>
@@ -200,8 +200,8 @@
                 <label>Empleador<select id="bankEmployer">
                     <option value="">Todos los bancos</option>
                 </select></label>
-                <label>Desde<input type="date" id="bankFrom" value="2026-11-20" min="2026-11-20"></label>
-                <label>Hasta<input type="date" id="bankTo" min="2026-11-20"></label>
+                <label>Desde<input type="date" id="bankFrom" value="2026-11-20" min="2026-11-20" max="2030-12-31"></label>
+                <label>Hasta<input type="date" id="bankTo" min="2026-11-20" max="2030-12-31"></label>
                 <label>Buscar por puesto o ID ATS<input type="search" id="bankSearch"></label>
             </div>
             <p class="caption" id="bankStatus" role="status"></p>
@@ -241,9 +241,8 @@
             </article>
         </section>
         <section class="view" id="weekly">
-            <article class="card"><h2 class="smalltitle">Cuatro cortes, con denominadores visibles</h2>
-                <p class="subtitle">Una media diaria observada requiere cobertura válida. El último corte abarca cinco
-                    días.</p>
+            <article class="card"><h2 class="smalltitle">Cobertura y publicaciones por semana</h2>
+                <p class="subtitle">Cada corte va de miércoles a martes. El promedio requiere cobertura válida en los días transcurridos.</p>
                 <div class="tablewrap" style="margin-top:22px">
                     <table>
                         <thead>
@@ -263,11 +262,11 @@
             <div class="grid2 history-grid">
                 <article class="card"><h2 class="smalltitle">Cobertura semanal</h2>
                     <p class="caption">Plataformas-día completas sobre el total transcurrido.</p>
-                    <div id="weeklycoverage" class="chart"></div>
+                    <div id="weeklycoverage" class="source-chart" tabindex="0"></div>
                 </article>
                 <article class="card"><h2 class="smalltitle">Promedio de publicaciones por día</h2>
                     <p class="caption">Solo se calcula con cobertura válida en todo el rango transcurrido.</p>
-                    <div id="weeklymean" class="chart"></div>
+                    <div id="weeklymean" class="source-chart" tabindex="0"></div>
                 </article>
             </div>
             <article class="card" style="margin-top:20px"><h2 class="smalltitle">Informes de cierre</h2>
@@ -275,53 +274,26 @@
             </article>
         </section>
         <section class="view" id="history">
-            <div class="cards" style="grid-template-columns:1fr 1fr">
-                <article class="card">
-                    <div class="eyebrow">BASE DOCUMENTAL · 2025</div>
-                    <h2 class="smalltitle">La historia no se reconstruye por suposición</h2>
-                    <p class="subtitle">Los reportes agregados aportan contexto. Una comparación directa requiere
-                        iguales definiciones, territorio, especialidad, ventana y cobertura.</p></article>
-                <article class="card">
-                    <div class="eyebrow">COMPARACIÓN 2025 / 2026</div>
-                    <div id="histcompare">N/D — Falta una base histórica equivalente.</div>
-                    <div id="comparisonchart" class="chart"></div></article>
+            <div class="notice">Capturas propias de las bolsas de trabajo. Cada anuncio se cuenta una vez por plataforma y día. N/D indica evidencia insuficiente.</div>
+            <div class="grid2 history-grid">
+                <article class="card"><h2 class="smalltitle">Primeras observaciones</h2>
+                    <p class="caption">IDs detectados por primera vez, sin asumir fecha de publicación.</p>
+                    <div id="firsthistory" class="source-chart" tabindex="0"></div>
+                </article>
+                <article class="card"><h2 class="smalltitle">Vigencia sin verificar</h2>
+                    <p class="caption">Anuncios observados sin confirmación de apertura o cierre.</p>
+                    <div id="unverifiedhistory" class="source-chart" tabindex="0"></div>
+                </article>
             </div>
             <div class="grid2 history-grid">
-                <article class="card"><h2 class="smalltitle">Vigencia comprobada por día · 2026</h2>
+                <article class="card"><h2 class="smalltitle">Vigencia comprobada por día</h2>
                     <p class="caption">Vacantes activas verificadas el día de la captura.</p>
-                    <div id="activehistory" class="chart"></div>
+                    <div id="activehistory" class="source-chart" tabindex="0"></div>
                 </article>
-                <article class="card"><h2 class="smalltitle">Publicaciones originales por día · 2026</h2>
+                <article class="card"><h2 class="smalltitle">Publicaciones originales por día</h2>
                     <p class="caption">Anuncios únicos con fecha original documentada.</p>
-                    <div id="newhistory" class="chart"></div>
+                    <div id="newhistory" class="source-chart" tabindex="0"></div>
                 </article>
-            </div>
-            <div class="card tablecard">
-                <div class="tablehead"><h2 class="smalltitle">Fuentes históricas registradas</h2>
-                    <p class="caption">Toda cifra conserva su fuente y unidad, incluso si solo aporta contexto.</p>
-                </div>
-                <div class="tablewrap">
-                    <table>
-                        <thead>
-                        <tr>
-                            <th>Fuente / plataforma</th>
-                            <th>Periodo</th>
-                            <th>Alcance</th>
-                            <th>Métrica</th>
-                            <th>Valor</th>
-                            <th>Equivalencia</th>
-                        </tr>
-                        </thead>
-                        <tbody id="historyrows"></tbody>
-                    </table>
-                </div>
-            </div>
-            <div class="card" style="margin-top:20px"><h2 class="smalltitle">Incorporar una fuente histórica</h2>
-                <div class="upload">Solo registros verificables de 2025.<br><input type="file" id="histfile"
-                                                                                   accept=".json,application/json">
-                    <button class="btn" id="importHist">Validar y guardar fuente</button>
-                    <div id="histstatus" role="status"></div>
-                </div>
             </div>
         </section>
         <section class="view" id="simulator">
@@ -332,11 +304,14 @@
                     <span class="tag amber">Hipotético</span></div>
                 <div class="sim"><label>Promedio diario anterior<input type="number" id="previous" min="0" step="0.1"
                                                                        placeholder="Publicaciones/día"></label><label>Promedio diario
-                    actual<input type="number" id="current" min="0" step="0.1" placeholder="Publicaciones/día"></label><label class="full">Días
-                    de proyección: <b id="dayslabel">30 días</b><input type="range" id="days" min="1" max="90"
-                                                                       value="30"></label></div>
+                    actual<input type="number" id="current" min="0" step="0.1" placeholder="Publicaciones/día"></label>
+                    <label>Inicio del escenario<input type="date" id="simStart" min="2026-11-25" max="2030-12-31"></label>
+                    <label>Fin del escenario<input type="date" id="simEnd" min="2026-11-25" max="2030-12-31"></label>
+                    <div class="full"><b id="dayslabel" aria-live="polite"></b>
+                        <button class="btn" id="until2030">Proyectar hasta el 31 dic 2030</button></div>
+                </div>
                 <div class="sim-source">
-                    <label>Promedio observado de 2026 <select id="meanSource"></select></label>
+                    <label>Promedio diario de un corte observado <select id="meanSource"></select></label>
                     <button class="btn" id="useMean" disabled>Usar en la simulación</button>
                     <div id="simSourceNote" class="caption"></div>
                 </div>
@@ -344,8 +319,8 @@
                     <div class="caption">Variación estimada</div>
                     <div class="big" id="variation">N/D</div>
                     <div class="simnumbers">
-                        <div>Periodo anterior<b id="simprevious">N/D</b>Publicaciones proyectadas</div>
-                        <div>Periodo actual<b id="simcurrent">N/D</b>Publicaciones proyectadas</div>
+                        <div>Tasa anterior<b id="simprevious">N/D</b>Publicaciones proyectadas</div>
+                        <div>Tasa actual<b id="simcurrent">N/D</b>Publicaciones proyectadas</div>
                         <div>Razón de tasas<b id="simirr">N/D</b>Sin inferencia</div>
                     </div>
                 </div>
@@ -363,9 +338,7 @@
                 <h3>Reglas de observación</h3>
                 <ol id="rules"></ol>
                 <h3>Operación programada</h3>
-                <p>Captura y revalidación diaria; cuatro cortes: 25 nov–1 dic, 2–8 dic, 9–15 dic y 16–20 dic de 2026.
-                    Los registros bancarios se mantienen separados hasta incorporar sus evidencias al mismo
-                    contrato.</p>
+                <p>Captura y revalidación diaria hasta el 31 de diciembre de 2030. Los cortes semanales van de miércoles a martes. Los anuncios de plataformas y las requisiciones bancarias conservan series independientes.</p>
                 <h3>Variables adicionales del ensayo</h3>
                 <p>Contactos de reclutadores, postulaciones, respuestas positivas y contrataciones requieren registros
                     propios. No se estiman con los anuncios. El IDLT y los contrastes quedan pendientes de una base

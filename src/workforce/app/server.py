@@ -18,8 +18,8 @@ from ..dashboard.analytics import (
     FILTERS,
     analyze,
     bank_recruitment,
-    comparisons,
     overview,
+    verification_queue,
 )
 from ..dashboard.banks import analyze_banks
 from ..storage.inbox import sync
@@ -91,6 +91,13 @@ def state():
     return JSONResponse(read_state(), headers={"Cache-Control": "no-store"})
 
 
+@app.get("/api/revalidation")
+def revalidation():
+    return JSONResponse(
+        verification_queue(read_state()), headers={"Cache-Control": "no-store"}
+    )
+
+
 @app.get("/api/dashboard")
 def dashboard(request: Request):
     filters = {
@@ -113,8 +120,6 @@ def dashboard(request: Request):
     return JSONResponse(
         {
             **overview(data, filters),
-            "comparisons": comparisons(data),
-            "historical": data["historical"],
             "reviews": data["reviews"],
             "run_count": len(data["runs"]),
             "latest_date": max(

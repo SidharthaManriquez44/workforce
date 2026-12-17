@@ -166,7 +166,17 @@ def analyze(state, filters=None, as_of=None):
                 "date": captured,
                 "covered_platforms": complete,
                 "total_platforms": len(selected_platforms),
+                "first_seen": sum(
+                    record["first_observed"] == captured for record in observed_today
+                )
+                if observed_today or complete == len(selected_platforms)
+                else None,
                 "observed": len(observed_today)
+                if observed_today or complete == len(selected_platforms)
+                else None,
+                "unverified": sum(
+                    record["status"] == "no_verificable" for record in observed_today
+                )
                 if observed_today or complete == len(selected_platforms)
                 else None,
                 "active": len(
@@ -188,9 +198,7 @@ def analyze(state, filters=None, as_of=None):
 
     weekly = []
     for cut_start, cut_end in PROTOCOL["cuts"]:
-        if cut_end < start or cut_start > (
-            filters.get("to") or PROTOCOL["window"]["end"]
-        ):
+        if cut_end < start or cut_start > end:
             continue
         days = [item for item in series if cut_start <= item["date"] <= cut_end]
         elapsed = len(days)
@@ -271,6 +279,42 @@ def analyze(state, filters=None, as_of=None):
             "dedup_pending": sum(not r["canonical_id"] for r in eligible),
         },
     }
+
+
+def verification_queue(state):
+    """One entry per unresolved listing. A listing view alone is not an attempt."""
+    pending, attempts = {}, {}
+    for run in sorted(
+        state["runs"], key=lambda r: (instant(r["observed_at"]), r["run_id"])
+    ):
+        for record in run["records"]:
+            key = identity(record)
+            if record["status"] != "no_verificable" or record.get(
+                "verification_attempted"
+            ):
+                attempts[key] = run["date"]
+            if record["status"] != "no_verificable":
+                pending.pop(key, None)
+                continue
+            pending[key] = {
+                "platform_id": record["platform_id"],
+                "url": record["url"],
+                "last_seen": run["date"],
+                "last_attempt": attempts.get(key),
+                "reason": record.get("verification_reason"),
+            }
+    queue = {platform: [] for platform in PLATFORMS}
+    for (platform, _), item in pending.items():
+        queue[platform].append(item)
+    for items in queue.values():
+        items.sort(
+            key=lambda item: (
+                item["last_attempt"] or "",
+                item["last_seen"],
+                item["platform_id"],
+            )
+        )
+    return queue
 
 
 def overview(state, filters=None, as_of=None):
@@ -414,8 +458,6 @@ def weekly_report(state, start, end):
         },
         "daily": data["series"],
         "distribution": data["distribution"],
-        "comparisons_2025": [item for item in comparisons(state) if item["end"] == end],
-        "historical_source_ids": [item["id"] for item in state["historical"]],
         "source_urls": sorted(
             {
                 source

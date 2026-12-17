@@ -374,7 +374,7 @@
     }
 
     .observation-history li {
-        grid-template-columns: 3.5rem minmax(0, 1fr) 3.7rem;
+        grid-template-columns: 5rem minmax(0, 1fr) 3.7rem;
     }
 
     .source-chart strong {
@@ -585,7 +585,7 @@
         color: var(--muted)
     }
 
-    .sim input[type=number] {
+    .sim input[type=number], .sim input[type=date] {
         border: 1px solid var(--line);
         border-radius: 7px;
         padding: 13px;

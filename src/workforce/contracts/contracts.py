@@ -6,13 +6,25 @@ import json
 import math
 import re
 from collections import Counter
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 PACKAGE = Path(__file__).resolve().parents[1] / "files"
 PROTOCOL = json.loads((PACKAGE / "protocol.json").read_text(encoding="utf-8"))
+
+
+def study_cuts(window, days):
+    start = date.fromisoformat(window["start"])
+    end = date.fromisoformat(window["end"])
+    for offset in range(0, (end - start).days + 1, days):
+        first = start + timedelta(days=offset)
+        last = min(first + timedelta(days=days - 1), end)
+        yield [first.isoformat(), last.isoformat()]
+
+
+PROTOCOL["cuts"] = list(study_cuts(PROTOCOL["window"], PROTOCOL["cut_days"]))
 TZ = ZoneInfo(PROTOCOL["window"]["timezone"])
 PLATFORMS = PROTOCOL["platforms"]
 TERMS = {term for terms in PROTOCOL["families"].values() for term in terms}
@@ -291,6 +303,13 @@ def validate_record(record, captured):
     )
     require(record["status"] in PROTOCOL["status_values"], "Estado inválido.")
     require(record["event"] in PROTOCOL["event_values"], "Evento inválido.")
+    if "verification_attempted" in record or "verification_reason" in record:
+        require(
+            isinstance(record.get("verification_attempted"), bool)
+            and record["status"] == "no_verificable"
+            and record.get("verification_reason") in PROTOCOL["verification_reasons"],
+            "Indique intento y motivo válido para la vigencia no verificable.",
+        )
     precision = record["publication_precision"]
     require(precision in ("exacta", "relativa", "desconocida"), "Precisión inválida.")
     published = record["first_published"]

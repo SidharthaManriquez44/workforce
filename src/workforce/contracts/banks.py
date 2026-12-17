@@ -44,7 +44,9 @@ def validate_bank_run(run):
     )
     captured = day(run["date"])
     require(
-        day(BANK_PANEL["start"]) <= captured <= datetime.now(TZ).date(),
+        day(BANK_PANEL["start"])
+        <= captured
+        <= min(datetime.now(TZ).date(), day(PROTOCOL["window"]["end"])),
         "Fecha fuera del periodo del panel bancario.",
     )
     if run["observed_at"] is not None:

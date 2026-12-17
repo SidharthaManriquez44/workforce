@@ -2,7 +2,7 @@
   "version": "1.0.0",
   "window": {
     "start": "2026-11-25",
-    "end": "2026-12-20",
+    "end": "2030-12-31",
     "timezone": "America/Mexico_City"
   },
   "platforms": [
@@ -38,7 +38,8 @@
     "extra_families": ["Software y QA", "Infraestructura y nube", "Ciberseguridad", "Redes y telecomunicaciones", "Soporte y sistemas", "TI sin clasificar"],
     "capture_fields": ["run_id", "date", "observed_at", "methodology_version", "coverage", "records"],
     "coverage_fields": ["employer", "status", "reason", "source_urls", "reported_count"],
-    "record_fields": ["employer", "requisition_id", "title", "family", "location", "seniority", "status", "evidence_type", "url", "evidence", "first_published", "application_deadline"],
+    "verification_reasons": ["bloqueo", "login", "cache", "solo_listado", "sin_flujo", "pendiente", "otro"],
+  "record_fields": ["employer", "requisition_id", "title", "family", "location", "seniority", "status", "evidence_type", "url", "evidence", "first_published", "application_deadline"],
     "evidence_types": ["actual", "retrospectiva"],
     "coverage_scope": "Cada entrega incluye al menos un banco del catálogo y una fila por banco incluido. Los cortes principal y ampliado pueden entregarse por separado."
   },
@@ -98,10 +99,11 @@
     "Captura completa requiere ejecutar todos los términos y revisar toda paginación accesible; documentar páginas, filtros y barreras. Captura parcial o bloqueada nunca se rellena con cero.",
     "OCC: además de las búsquedas temáticas, registrar la categoría completa Tecnologías de la Información - Sistemas sin palabra clave en una captura de inventario separada. Conciliar el total visible, los IDs y la paginación, y documentar las tarjetas recomendadas ajenas al corte. Conservar los rótulos de fecha sin asignar fecha de primera publicación.",
     "Indeed: usar la búsqueda pública con el sueldo sin filtrar como base. Aplicar la misma fecha y ubicación al comparar un umbral salarial, guardar el conjunto de IDs de cada consulta y medir su intersección. Las recomendaciones de un perfil son evidencia auxiliar. Si Indeed exige iniciar sesión para seguir paginando, documentar el límite y conservar cobertura parcial.",
-    "Cortes: 25 nov–1 dic, 2–8 dic, 9–15 dic y 16–20 dic. El último corte tiene cinco días. Promedio observado = nuevas publicaciones únicas documentadas / días con cobertura válida, mostrando denominador; sin cobertura equivalente no reportar promedio comparable.",
-    "Histórico 2025 solo fuente pública primaria, reporte de plataforma o registro propio verificable. Guardar periodo, país, familia, definición, unidad, fuente, fecha de recuperación y cobertura. Un agregado semestral no es una serie diaria ni una base comparable por especialidad.",
+    "Cortes semanales de miércoles a martes, según la ventana del observatorio. Promedio observado = nuevas publicaciones únicas documentadas / días con cobertura válida, mostrando denominador; sin cobertura equivalente no reportar promedio comparable.",
+    "El historial se construye con capturas propias. Reservar comparaciones interanuales para periodos equivalentes con cobertura documentada.",
     "No calcular p-valores, intervalos, IDLT ni causalidad sin observaciones y supuestos suficientes. Simulación aritmética separada del registro observado. No reconstruir datos faltantes."
   ],
+  "verification_reasons": ["bloqueo", "login", "cache", "solo_listado", "sin_flujo", "pendiente", "otro"],
   "record_fields": [
     "platform",
     "platform_id",
@@ -201,22 +203,5 @@
   ],
   "comparison_metric": "nuevas_publicaciones_originales",
   "comparison_unit": "publicaciones",
-  "cuts": [
-    [
-      "2026-11-25",
-      "2026-12-01"
-    ],
-    [
-      "2026-12-02",
-      "2026-12-08"
-    ],
-    [
-      "2026-12-09",
-      "2026-12-15"
-    ],
-    [
-      "2026-12-16",
-      "2026-12-20"
-    ]
-  ]
+  "cut_days": 7
 }

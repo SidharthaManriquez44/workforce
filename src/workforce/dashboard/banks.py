@@ -5,13 +5,17 @@ Requisition-based measures for the employer career sites.
 from collections import defaultdict
 from datetime import datetime
 
-from ..contracts import TZ, instant
+from ..contracts import PROTOCOL, TZ, instant
 from ..contracts.banks import BANK_PANEL, EMPLOYERS, bank_identity
 
 
 def analyze_banks(state, start=None, end=None, employer=None):
     start = start or BANK_PANEL["start"]
-    end = end or datetime.now(TZ).date().isoformat()
+    end = min(
+        end or PROTOCOL["window"]["end"],
+        PROTOCOL["window"]["end"],
+        datetime.now(TZ).date().isoformat(),
+    )
     employers = [employer] if employer else EMPLOYERS
     ordered = sorted(
         state.get("bank_runs", []),

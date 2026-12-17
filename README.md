@@ -3,7 +3,7 @@
 El panel de este repositorio consulta PostgreSQL para mostrar las observaciones de Indeed, OCC,
 Get on Board, Wellfound y LinkedIn. El protocolo común está en
 [src/workforce/files/protocol.json](src/workforce/files/protocol.json). La ventana de observación comprende del
-25 de noviembre al 20 de diciembre de 2026, hora de Ciudad de México.
+25 de noviembre de 2026 al 31 de diciembre de 2030, hora de Ciudad de México.
 
 ## Inicio en Docker
 
@@ -47,9 +47,9 @@ en `runs`. Si el arranque falla, consulte `docker compose logs --tail=100 dashbo
 
 | Tarea | Hora de Ciudad de México | Periodo |
 |---|---|---|
-| Capturar vacantes de plataformas | Alrededor de las 18:00 | Diario del 25 de noviembre al 20 de diciembre |
+| Capturar vacantes de plataformas | Alrededor de las 18:00 | Diario hasta el 31 de diciembre de 2030 |
 | Corte vacantes bancarias | Alrededor de las 08:00 | Diario, con línea base documental desde el 20 de noviembre |
-| Consolidar cortes de vacantes | Alrededor de las 21:00 | 1, 8, 15 y 20 de diciembre |
+| Consolidar cortes de vacantes | Alrededor de las 21:00 | Cada martes hasta el 31 de diciembre de 2030 |
 
 La tarea diaria produce un JSON con `run_id`, `date`, `observed_at`,
 `methodology_version`, `coverage` y `records`. Se registra una cobertura por plataforma,
@@ -107,9 +107,18 @@ atribuidas a consultorías y señala las coincidencias verificables por ID. La v
 muestra también las oportunidades sin banco identificado. La exclusividad queda
 pendiente de evidencia de la política de contratación y de cobertura suficiente.
 
+### Revalidación de fichas
+
+`GET /api/revalidation` agrupa por plataforma los IDs cuyo último estado sigue
+sin verificar. Prioriza fichas sin intento directo documentado y luego los intentos
+más antiguos. En las nuevas observaciones sin verificar, registrar
+`verification_attempted` (booleano) y `verification_reason` según el protocolo.
+Los registros anteriores sin esos campos conservan el motivo sin clasificar.
+La siguiente captura guarda su evidencia con fecha propia.
+
 ## Medición y simulación
 
-Los cortes son 25 nov–1 dic, 2–8 dic, 9–15 dic y 16–20 dic. Una captura registra
+Los cortes van de miércoles a martes. El contrato genera los periodos a partir de `window` y `cut_days`. Una captura registra
 lo observado en esa fecha. Una publicación original se atribuye a su propia fecha
 documentada, incluso si la evidencia se obtiene en una revalidación posterior.
 Una vacante activa requiere evidencia contemporánea de postulación. La vista histórica
@@ -121,9 +130,9 @@ tengan cobertura completa en las plataformas seleccionadas y que las primeras pu
 estén resueltas. Los días faltantes, la cobertura y el denominador quedan visibles.
 El simulador permite cargar un promedio observado válido o introducir valores hipotéticos.
 
-La comparación 2025/2026 exige el mismo periodo, plataforma, mercado, especialidad,
-métrica, unidad y cobertura integral, con respaldo de una fuente verificable. Publicar
-un total anual en la tabla de fuentes solo aporta contexto.
+El historial muestra las observaciones propias. Las fuentes externas antiguas permanecen
+archivadas fuera de los indicadores. El simulador cuenta ambas fechas del escenario,
+incluido el día adicional de 2028, hasta el 31 de diciembre de 2030.
 
 ## Validación local
 

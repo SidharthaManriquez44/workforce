@@ -10,7 +10,7 @@ from src.workforce.contracts import (
     validate_historical,
     validate_run,
 )
-from src.workforce.dashboard.analytics import analyze, comparisons
+from src.workforce.dashboard.analytics import analyze, comparisons, verification_queue
 
 SEED = json.loads((PACKAGE / "initial_data.json").read_text(encoding="utf-8"))
 
@@ -187,6 +187,7 @@ class AnalyticsTests(unittest.TestCase):
         }
         result = analyze(state, as_of="2026-11-27")
         self.assertEqual([day["active"] for day in result["series"]], [1, None, 0])
+        self.assertEqual([day["first_seen"] for day in result["series"]], [1, None, 0])
         self.assertEqual(result["rows"][0]["status"], "cerrada")
         self.assertEqual(result["rows"][0]["first_observed"], "2026-11-25")
 
@@ -212,9 +213,49 @@ class AnalyticsTests(unittest.TestCase):
         result = analyze(state, as_of="2026-11-25")
         self.assertIsNone(result["weekly"][0]["daily_mean"])
 
-    def test_last_cut_has_five_days(self):
-        result = analyze({"runs": []}, as_of=PROTOCOL["window"]["end"])
-        self.assertEqual([w["elapsed_days"] for w in result["weekly"]], [7, 7, 7, 5])
+    def test_study_calendar_and_leap_day(self):
+        cuts = PROTOCOL["cuts"]
+        self.assertEqual(cuts[3], ["2026-12-16", "2026-12-22"])
+        self.assertEqual(cuts[-1], ["2030-12-25", "2030-12-31"])
+        result = analyze({"runs": []}, as_of="2030-12-31")
+        self.assertEqual(len(result["series"]), 1498)
+        self.assertEqual([w["elapsed_days"] for w in result["weekly"]], [7] * 214)
+        self.assertIn("2028-02-29", [d["date"] for d in result["series"]])
+
+    def test_only_elapsed_cuts_and_actual_verification_attempts(self):
+        result = analyze(SEED, as_of="2026-12-17")
+        self.assertEqual(len(result["weekly"]), 4)
+        self.assertEqual(result["weekly"][-1]["elapsed_days"], 2)
+        self.assertEqual(result["series"][0]["unverified"], 4)
+        self.assertIsNone(result["series"][-1]["unverified"])
+
+    def test_pending_queue_keeps_attempts_and_removes_resolved_ids(self):
+        row = listing(
+            "2026-11-25",
+            status="no_verificable",
+            verification_attempted=True,
+            verification_reason="login",
+        )
+        other = dict(
+            row,
+            platform_id="second",
+            verification_attempted=False,
+            verification_reason="solo_listado",
+        )
+        first = capture("2026-11-25", "parcial", [row, other])
+        validate_run(first)
+        later = capture(
+            "2026-11-26", "parcial", [dict(row, verification_attempted=False)]
+        )
+        items = verification_queue({"runs": [later, first]})[row["platform"]]
+        self.assertEqual([item["last_attempt"] for item in items], [None, "2026-11-25"])
+        resolved = capture(
+            "2026-11-27", "parcial", [listing("2026-11-25", status="cerrada")]
+        )
+        pending = verification_queue({"runs": [resolved, first, later]})
+        self.assertEqual(
+            [item["platform_id"] for item in pending[row["platform"]]], ["second"]
+        )
 
     def test_validation_rejects_unsupported_claims(self):
         run = deepcopy(SEED["runs"][0])
